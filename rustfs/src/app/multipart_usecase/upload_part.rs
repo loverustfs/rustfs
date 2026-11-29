@@ -280,7 +280,9 @@ impl DefaultMultipartUsecase {
                 (id.id().to_owned(), upload.info)
             }
         };
-        rustfs_io_metrics::record_put_object_stage_duration_from("multipart_get_info", multipart_info_started);
+        if !origin.is_managed() {
+            rustfs_io_metrics::record_put_object_stage_duration_from("multipart_get_info", multipart_info_started);
+        }
         origin
             .validate_encryption(key, &fi.user_defined, part_principal.as_ref())
             .await?;

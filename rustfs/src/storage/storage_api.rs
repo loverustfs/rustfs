@@ -2152,8 +2152,8 @@ pub(crate) async fn get_bucket_metadata(bucket: &str) -> Result<Arc<BucketMetada
 
 pub(crate) mod managed {
     pub(crate) use super::BucketMetadata;
-    pub(crate) use super::ecstore_bucket::metadata::BUCKET_VECTOR_STORAGE_PREFIX;
     pub(crate) use super::ecstore_bucket::metadata::{BUCKET_TAGGING_CONFIG, ConfigState};
+    pub(crate) use super::ecstore_bucket::metadata::{BUCKET_VECTOR_STORAGE_PREFIX, is_canonical_vector_storage_bucket_id};
     pub(crate) use super::storage_contracts::DeleteAccounting;
     use super::storage_contracts::MakeBucketOptions;
     pub(crate) use super::storage_contracts::bucket::{

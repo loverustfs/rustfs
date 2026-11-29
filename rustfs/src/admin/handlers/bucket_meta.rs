@@ -410,6 +410,9 @@ impl Operation for ExportBucketMetadata {
         let mut errors = Vec::new();
 
         for bucket in buckets {
+            if crate::admin::storage_api::bucket::metadata::is_canonical_vector_storage_bucket_id(&bucket.name) {
+                continue;
+            }
             for &conf in BUCKET_METADATA_CONFIG_FILES {
                 let conf_path = path_join_buf(&[bucket.name.as_str(), conf]);
                 let config = match exported_bucket_config(&bucket.name, conf).await {
@@ -629,6 +632,9 @@ impl Operation for ImportBucketMetadata {
 
             let bucket_name = file_path_split[0];
             let conf_name = file_path_split[1];
+            if crate::admin::storage_api::bucket::metadata::is_canonical_vector_storage_bucket_id(bucket_name) {
+                continue;
+            }
 
             // create bucket if not exists
             if !bucket_metadatas.contains_key(bucket_name) {

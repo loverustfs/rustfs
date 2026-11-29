@@ -67,11 +67,11 @@ FULL_TRIGGER_PATTERNS = (
 # of `fuzz/Cargo.toml` must remain represented here.
 TARGET_PATH_RULES: dict[str, tuple[str, ...]] = {
     "archive_extract": ("crates/utils/**",),
-    "bucket_validation": ("crates/ecstore/**", "crates/utils/**"),
+    "bucket_validation": ("crates/ecstore/**", "crates/utils/**", "rustfs/src/vector/**"),
     "local_metadata": ("crates/filemeta/**", "crates/utils/**"),
     "notify_xml": ("crates/notify/**",),
     "path_containment": ("crates/ecstore/**", "crates/utils/**"),
-    "policy_ingress": ("crates/policy/**", "crates/security-governance/**"),
+    "policy_ingress": ("crates/policy/**", "crates/security-governance/**", "rustfs/src/vector/**"),
     "sigv4_request": ("crates/signer/**", "crates/utils/**", "rustfs/src/auth.rs"),
 }
 

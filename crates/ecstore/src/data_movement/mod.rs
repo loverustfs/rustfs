@@ -377,6 +377,10 @@ fn data_movement_user_defined(object_info: &ObjectInfo) -> HashMap<String, Strin
     {
         user_defined.insert("expires".to_string(), expires);
     }
+    if let Some(revision) = object_info.logical_body_revision() {
+        rustfs_utils::http::remove_str(&mut user_defined, crate::object_api::LOGICAL_BODY_REVISION_SUFFIX);
+        rustfs_utils::http::insert_str(&mut user_defined, crate::object_api::LOGICAL_BODY_REVISION_SUFFIX, revision.to_string());
+    }
     user_defined
 }
 
@@ -462,6 +466,9 @@ fn data_movement_complete_multipart_opts(
         return Err(Error::other("data movement source actual size is unknown"));
     }
     rustfs_utils::http::insert_str(&mut user_defined, SUFFIX_ACTUAL_SIZE, actual_size.to_string());
+    if let Some(revision) = object_info.logical_body_revision() {
+        rustfs_utils::http::insert_str(&mut user_defined, crate::object_api::LOGICAL_BODY_REVISION_SUFFIX, revision.to_string());
+    }
     if preserve_part_checksums && let Some(encoded) = data_movement_part_checksums(&object_info.parts)? {
         rustfs_utils::http::insert_str(&mut user_defined, SUFFIX_PART_CHECKSUMS, encoded);
     }

@@ -2008,10 +2008,14 @@ fn sync_rendered_target_section(
 
 fn encode_server_config_blob(cfg: &Config, seed: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut root = seed.and_then(parse_object_seed).unwrap_or_default();
-    root.insert(
-        rustfs_config::S3VECTORS_MAINTENANCE_SUB_SYS.into(),
-        super::vector_maintenance::encode(cfg)?,
-    );
+    if cfg.0.contains_key(rustfs_config::S3VECTORS_MAINTENANCE_SUB_SYS)
+        || root.contains_key(rustfs_config::S3VECTORS_MAINTENANCE_SUB_SYS)
+    {
+        root.insert(
+            rustfs_config::S3VECTORS_MAINTENANCE_SUB_SYS.into(),
+            super::vector_maintenance::encode(cfg)?,
+        );
+    }
 
     if !matches!(root.get("version"), Some(Value::String(v)) if !v.trim().is_empty()) {
         root.insert("version".to_string(), Value::String("33".to_string()));

@@ -35,6 +35,8 @@ pub(crate) enum VectorInputError {
     ZeroCosineVector,
     #[error("vector metadata contains {count} keys; at most 50 are supported")]
     TooManyMetadataKeys { count: usize },
+    #[error("vector metadata key length must be between 1 and 63 characters")]
+    InvalidMetadataKeyLength,
     #[error("vector metadata size {size_bytes} exceeds 40960 bytes")]
     MetadataTooLarge { size_bytes: usize },
     #[error("vector filterable metadata size {size_bytes} exceeds 2048 bytes")]
@@ -74,6 +76,11 @@ pub(crate) fn validate_vector(data: &[f32], dimension: NonZeroU32, metric: Vecto
 pub(crate) fn validate_metadata_key_count(metadata: &Map<String, Value>) -> Result<(), VectorInputError> {
     if metadata.len() > 50 {
         return Err(VectorInputError::TooManyMetadataKeys { count: metadata.len() });
+    }
+    for key in metadata.keys() {
+        if !(1..=63).contains(&key.chars().count()) {
+            return Err(VectorInputError::InvalidMetadataKeyLength);
+        }
     }
     Ok(())
 }
@@ -132,6 +139,21 @@ mod tests {
         assert!(validate_metadata_key_count(&metadata).is_ok());
         metadata.insert("extra".to_string(), json!(true));
         assert!(validate_metadata_key_count(&metadata).is_err());
+
+        let mut empty_key = Map::new();
+        empty_key.insert(String::new(), json!(1));
+        assert_eq!(validate_metadata_key_count(&empty_key), Err(VectorInputError::InvalidMetadataKeyLength));
+
+        let mut max_key = Map::new();
+        max_key.insert("é".repeat(63), json!(1));
+        assert!(validate_metadata_key_count(&max_key).is_ok());
+
+        let mut over_max_key = Map::new();
+        over_max_key.insert("x".repeat(64), json!(1));
+        assert_eq!(
+            validate_metadata_key_count(&over_max_key),
+            Err(VectorInputError::InvalidMetadataKeyLength)
+        );
     }
 
     #[test]

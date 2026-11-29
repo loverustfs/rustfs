@@ -1627,7 +1627,6 @@ pub(crate) mod admin_usecase {
 }
 
 pub(crate) mod managed {
-    pub(crate) use crate::storage::storage_api::managed::BUCKET_VECTOR_STORAGE_PREFIX;
     #[cfg(test)]
     pub(crate) use crate::storage::storage_api::managed::ManagedTableId;
     pub(crate) use crate::storage::storage_api::managed::delete_managed_bucket_with_precheck_and_preparation;
@@ -1638,6 +1637,7 @@ pub(crate) mod managed {
         acquire_bucket_incarnation_fence, get_bucket_metadata, make_managed_bucket, mutate_managed_bucket_config_with_precheck,
         validate_bucket_incarnation_fence,
     };
+    pub(crate) use crate::storage::storage_api::managed::{BUCKET_VECTOR_STORAGE_PREFIX, is_canonical_vector_storage_bucket_id};
     pub(crate) use crate::storage::storage_api::managed::{DeleteAccounting, HealOpts};
 }
 

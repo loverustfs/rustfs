@@ -225,7 +225,7 @@ pub(crate) async fn s3_action_potential<R: AuthorizationRequest + ?Sized>(req: &
         .as_ref()
         .ok_or_else(|| rustfs_s3_types::s3_error!(AccessDenied, "authentication required"))?;
     let bucket = info.bucket.as_deref().unwrap_or_default();
-    if is_reserved_meta_bucket(bucket) {
+    if is_reserved_meta_bucket(bucket) || crate::storage::storage_api::managed::is_canonical_vector_storage_bucket_id(bucket) {
         return Ok(false);
     }
     let root = request_root_access_key(req.server_context());

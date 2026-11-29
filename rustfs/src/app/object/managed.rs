@@ -178,10 +178,7 @@ impl ManagedObjectContext {
             ))
             .into());
         }
-        let revision = info
-            .data_dir
-            .filter(|id| !id.is_nil())
-            .ok_or(ManagedObjectError::MissingBodyRevision)?;
+        let revision = info.logical_body_revision().ok_or(ManagedObjectError::MissingBodyRevision)?;
         if expected.is_some_and(|expected| expected != revision) {
             return Err(ManagedObjectError::BodyRevisionMismatch);
         }
@@ -473,9 +470,7 @@ impl DefaultObjectUsecase {
                 upload.origin(principal, Some(helper)),
             )
             .await?;
-        info.data_dir
-            .filter(|value| !value.is_nil())
-            .ok_or(ManagedObjectError::MissingBodyRevision)?;
+        info.logical_body_revision().ok_or(ManagedObjectError::MissingBodyRevision)?;
         info.get_actual_size().map_err(ApiError::from)?;
         Ok(info)
     }
@@ -723,9 +718,7 @@ impl DefaultObjectUsecase {
             .await?;
         let info = committed.obj_info.clone();
         committed.finish(&Ok(()), StatusCode::OK, &HeaderMap::new());
-        info.data_dir
-            .filter(|id| !id.is_nil())
-            .ok_or(ManagedObjectError::MissingBodyRevision)?;
+        info.logical_body_revision().ok_or(ManagedObjectError::MissingBodyRevision)?;
         Ok(info)
     }
 
@@ -937,7 +930,9 @@ impl DefaultObjectUsecase {
                 request_id,
             })
             .await?;
-        context.validate_object(&result.0, key, info.data_dir, principal).await?;
+        context
+            .validate_object(&result.0, key, info.logical_body_revision(), principal)
+            .await?;
         if guard.is_lock_lost() {
             return Err(ApiError::from(StorageError::PreconditionFailed).into());
         }

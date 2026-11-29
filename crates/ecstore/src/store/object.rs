@@ -5173,11 +5173,79 @@ impl ECStore {
         data: &mut PutObjReader,
         opts: &ObjectOptions,
     ) -> Result<(ObjectInfo, Option<OldCurrentSize>)> {
-        let (object, opts) = Box::pin(self.prepare_put_object(bucket, object, opts)).await?;
-        let idx = self
-            .select_put_object_pool_idx(bucket, object.as_str(), data.size(), &opts)
-            .await?;
-        let mut opts = opts;
+        let (object, mut opts) = Box::pin(self.prepare_put_object(bucket, object, opts)).await?;
+        let mut _multi_pool_conditional_guards = Vec::new();
+        let idx = if !self.single_pool()
+            && !opts.data_movement
+            && !opts.versioned
+            && !opts.version_suspended
+            && opts.version_id.is_none()
+            && let Some(precond) = opts.http_preconditions.clone()
+            && (precond.if_none_match.as_deref() == Some("*") || precond.if_match.is_some())
+        {
+            if !opts.no_lock {
+                _multi_pool_conditional_guards = self
+                    .acquire_all_physical_object_write_locks("conditional_put_object", bucket, object.as_str())
+                    .await?;
+                opts.no_lock = true;
+                for guard in &_multi_pool_conditional_guards {
+                    guard.add_namespace_lock_fence(&mut opts);
+                }
+            }
+            let probe_opts = ObjectOptions {
+                no_lock: true,
+                suppress_read_repair: true,
+                ..Default::default()
+            };
+            let source = match self
+                .get_latest_object_info_for_conditional_write(bucket, object.as_str(), &probe_opts)
+                .await
+                .and_then(|(info, idx)| resolve_latest_object_access(bucket, object.as_str(), info, idx, &probe_opts))
+            {
+                Ok((info, idx)) => Some((info, idx)),
+                Err(err) if is_err_object_not_found(&err) || is_err_version_not_found(&err) => None,
+                Err(err) => return Err(err),
+            };
+            if precond.if_none_match.as_deref() == Some("*") && source.is_some() {
+                return Err(StorageError::PreconditionFailed);
+            }
+            if let Some(expected_etag) = precond.if_match.as_deref()
+                && source.as_ref().and_then(|(info, _)| info.etag.as_deref()) != Some(expected_etag)
+            {
+                return Err(StorageError::PreconditionFailed);
+            }
+            let target = match source.as_ref() {
+                Some((_, src_idx)) if !self.is_suspended(*src_idx).await && !self.is_pool_rebalancing(*src_idx).await => *src_idx,
+                _ => self.get_pool_idx_no_lock(bucket, object.as_str(), data.size()).await?,
+            };
+            let target_info = match self.pools[target].get_object_info(bucket, object.as_str(), &probe_opts).await {
+                Ok(info) => Some(info),
+                Err(err) if is_err_object_not_found(&err) || is_err_version_not_found(&err) => None,
+                Err(err) => return Err(err),
+            };
+            opts.http_preconditions = Some(match target_info.as_ref() {
+                Some(info) => crate::storage_api_contracts::object::HTTPPreconditions {
+                    if_match: info.etag.clone().filter(|e| !e.is_empty()),
+                    ..precond
+                },
+                None => crate::storage_api_contracts::object::HTTPPreconditions {
+                    if_none_match: Some("*".to_string()),
+                    if_match: None,
+                    ..precond
+                },
+            });
+            let latest = source
+                .iter()
+                .map(|(info, _)| info)
+                .chain(target_info.iter())
+                .filter_map(|info| info.mod_time)
+                .fold(opts.mod_time.unwrap_or_else(OffsetDateTime::now_utc), std::cmp::max);
+            opts.mod_time = Some(latest.checked_add(time::Duration::nanoseconds(1)).unwrap_or(latest));
+            target
+        } else {
+            self.select_put_object_pool_idx(bucket, object.as_str(), data.size(), &opts)
+                .await?
+        };
         if !self.single_pool() {
             opts.decommission_capacity_admission = crate::bucket::metadata_sys::object_store_if_initialized_in(&self.ctx).await;
         }

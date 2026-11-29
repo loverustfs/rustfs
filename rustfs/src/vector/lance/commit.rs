@@ -210,7 +210,7 @@ impl<B: TableCatalogObjectBackend> LanceManifestAdapter<B> {
         let objects = Arc::new(ManagedObjectStore::new(objects, access, limits));
         let registry = Arc::new(ObjectStoreRegistry::empty());
         registry.insert("rustfs-vector", Arc::new(ManagedStoreProvider { store: objects.clone() }));
-        let session = Arc::new(Session::new(0, 0, registry));
+        let session = Arc::new(Session::new(64 * 1024 * 1024, 16 * 1024 * 1024, registry));
         let uri = format!(
             "rustfs-vector://{}/{}",
             resource.storage_bucket_id(),
@@ -571,7 +571,9 @@ impl<B: TableCatalogObjectBackend> LanceManifestAdapter<B> {
     ) -> Result<DatasetSnapshot<B>, DatasetError> {
         let snapshot = self.write_base(access, &request).await?;
         let handler = Arc::new(self.handler(Some(request)));
-        let dataset = dataset::delete(snapshot.dataset.clone(), keys, handler.clone()).await?;
+        let Some(dataset) = dataset::delete(snapshot.dataset.clone(), keys, handler.clone()).await? else {
+            return Ok(snapshot);
+        };
         self.committed_snapshot(dataset, &handler)
     }
 
@@ -746,6 +748,29 @@ impl<B: TableCatalogObjectBackend> DatasetSnapshot<B> {
         let Some(current_index) = indices.first() else {
             return Ok(None);
         };
+        let fast_cache_key: [u8; 32] = {
+            let mut fast_digest = Sha256::new();
+            fast_digest.update(b"rustfs.vector.ann-fast-proof.v1\0");
+            fast_digest.update(self.owner.resource.table_id().as_str().as_bytes());
+            fast_digest.update(self.info.index.encryption_descriptor_sha256.as_bytes());
+            fast_digest.update(current_index.uuid.as_bytes());
+            fast_digest.update(self.info.manifest_version.to_be_bytes());
+            fast_digest.update(self.info.reference.content_sha256().as_bytes());
+            fast_digest.finalize().into()
+        };
+        {
+            let cache = self
+                .owner
+                .numeric_proofs
+                .entries
+                .lock()
+                .map_err(|_| LanceManifestError::ReferenceMismatch {
+                    reason: "numeric proof cache is unavailable",
+                })?;
+            if let Some((_, partitions)) = cache.iter().find(|(key, _)| key == &fast_cache_key) {
+                return Ok(Some(*partitions));
+            }
+        }
         let versions = self.owner.committed_versions().await?;
         let mut proof_digest = Sha256::new();
         proof_digest.update(self.owner.resource.table_id().as_str().as_bytes());
@@ -845,10 +870,12 @@ impl<B: TableCatalogObjectBackend> DatasetSnapshot<B> {
             .map_err(|_| LanceManifestError::ReferenceMismatch {
                 reason: "numeric proof cache is unavailable",
             })?;
-        if cache.len() == 64 {
+        if cache.len() >= 62 {
+            cache.pop_front();
             cache.pop_front();
         }
         cache.push_back((cache_key, partitions));
+        cache.push_back((fast_cache_key, partitions));
         Ok(Some(partitions))
     }
 
@@ -2434,7 +2461,9 @@ impl<B: TableCatalogObjectBackend> LanceManifestAdapter<B> {
                                 reason: "compaction source byte count is missing or overflowed",
                             })
                         })?;
-                    if selected.len() < 8
+                    let already_compacted = metadata.deletion_file.is_none() && (live >= 65_536 || size >= 67_108_864);
+                    if !already_compacted
+                        && selected.len() < 8
                         && rows.checked_add(live).is_some_and(|next| next <= 65_536)
                         && bytes.checked_add(size).is_some_and(|next| next <= 67_108_864)
                     {
@@ -2452,7 +2481,12 @@ impl<B: TableCatalogObjectBackend> LanceManifestAdapter<B> {
                     .await
                     .map_err(maintenance_execution_error)?;
                 if plan.num_tasks() == 0 {
-                    if !options.excluded_fragment_ids.is_empty() {
+                    let uncompacted_candidates_remain = fragments.iter().any(|fragment| {
+                        !selected.contains(&fragment.id())
+                            && (fragment.metadata().deletion_file.is_some()
+                                || fragment.metadata().num_rows().is_some_and(|r| r < 65_536))
+                    });
+                    if selected.len() >= 2 && uncompacted_candidates_remain {
                         return Err(VectorMaintenanceExecutionError::Budget(VectorMaintenanceBudgetError::Unavailable));
                     }
                     return self
@@ -2718,6 +2752,7 @@ impl<B: TableCatalogObjectBackend> LanceManifestAdapter<B> {
             }
             let mut files = super::files::manifest_objects(validated.manifest(), &self.inner.resource)?;
             files.extend(super::files::index_references(validated.indices(), &self.inner.resource)?);
+            files.retain(|file| !closure.contains_key(file.key.as_str()));
             let references = stream::iter(files)
                 .map(|file| async move { self.inner.objects.exact_data_reference(&file.key).await })
                 .buffer_unordered(self.inner.limits.max_concurrent_reads.get());

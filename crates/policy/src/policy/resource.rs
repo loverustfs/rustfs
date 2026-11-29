@@ -505,6 +505,9 @@ impl Resource {
             Resource::S3(s) => s.as_str(),
             Resource::Kms(s) => s.as_str(),
             Resource::S3Vectors(pattern) => {
+                if pattern.contains("${") {
+                    return false;
+                }
                 let Some((region_pattern, resource_pattern)) = parse_vector_arn(pattern, true) else {
                     return false;
                 };

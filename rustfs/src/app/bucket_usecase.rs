@@ -781,7 +781,7 @@ impl DefaultBucketUsecase {
         }
         let mut snapshots = Vec::new();
         for bucket in buckets {
-            if !bucket.name.starts_with(managed::BUCKET_VECTOR_STORAGE_PREFIX) {
+            if !managed::is_canonical_vector_storage_bucket_id(&bucket.name) {
                 continue;
             }
             let mut observed = None;
@@ -916,7 +916,7 @@ impl DefaultBucketUsecase {
 
         let buckets = bucket_infos
             .iter()
-            .filter(|info| !info.name.starts_with(managed::BUCKET_VECTOR_STORAGE_PREFIX))
+            .filter(|info| !managed::is_canonical_vector_storage_bucket_id(&info.name))
             .map(|info| {
                 Ok(gateway_dto::Bucket {
                     name: dto_values::stored_bucket_name(&info.name)?,

@@ -16,7 +16,6 @@ use futures_util::FutureExt as _;
 use rustfs_credentials::Credentials;
 use rustfs_iam::store::UserType;
 use rustfs_policy::policy::statement::RequestedKmsKey;
-use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeSet, HashMap},
@@ -259,26 +258,19 @@ fn vector_aws_sdk_encrypted_sts_sessions_enforce_current_permissions() {
                 .await
                 .unwrap();
 
-            #[derive(Deserialize)]
-            struct AuthenticationError {
-                #[serde(rename = "Code")]
-                code: String,
-            }
             for token in [String::new(), format!("{}x", session.session_token)] {
                 let mut invalid = session.clone();
                 invalid.session_token = token;
-                let error = client_as(&server, &invalid)
-                    .put_vectors()
-                    .index_arn(index)
-                    .vectors(vector("alpha", [9.0, 9.0], "invalid-session"))
-                    .send()
-                    .await
-                    .expect_err("unusable STS token must be refused");
-                let response = error.raw_response().expect("Gateway authentication response");
-                assert_eq!(response.status().as_u16(), 403);
-                let wire: AuthenticationError =
-                    quick_xml::de::from_reader(response.body().bytes().expect("buffered XML refusal")).unwrap();
-                assert_eq!(wire.code, "InvalidAccessKeyId");
+                service_error!(
+                    client_as(&server, &invalid)
+                        .put_vectors()
+                        .index_arn(index)
+                        .vectors(vector("alpha", [9.0, 9.0], "invalid-session"))
+                        .send()
+                        .await,
+                    "AccessDeniedException",
+                    403
+                );
                 assert_eq!(snapshot(&fixture, index, true).await, before);
             }
 

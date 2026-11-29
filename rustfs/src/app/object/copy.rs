@@ -324,12 +324,12 @@ impl DefaultObjectUsecase {
 
     // Construct the large business future outside its caller's polling frame.
     #[inline(never)]
-    fn execute_copy_object_body_boxed(
-        &self,
+    fn execute_copy_object_body_boxed<'a>(
+        &'a self,
         envelope: RequestEnvelope,
         input: CopyObjectWriteInput,
-    ) -> impl std::future::Future<Output = S3Result<CopyObjectWriteOutput>> + Send + Unpin + '_ {
-        Box::pin(self.execute_copy_object_body(envelope, input))
+    ) -> futures::future::BoxFuture<'a, S3Result<CopyObjectWriteOutput>> {
+        Box::pin(async move { self.execute_copy_object_body(envelope, input).await })
     }
 
     async fn execute_copy_object_body(

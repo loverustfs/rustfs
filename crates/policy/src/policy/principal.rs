@@ -140,6 +140,11 @@ impl Principal {
     pub fn is_public(&self) -> bool {
         self.is_match("*") || self.is_match("")
     }
+
+    /// Returns `true` when any AWS principal pattern uses `*`, `?`, or an anonymous empty string.
+    pub fn has_wildcard(&self) -> bool {
+        self.is_public() || self.aws.iter().any(|pattern| pattern.contains('*') || pattern.contains('?'))
+    }
 }
 
 impl Validator for Principal {

@@ -347,6 +347,7 @@ pub(crate) mod site_replication {
     };
     pub(crate) use crate::storage::storage_api::ecstore_bucket::metadata::{
         BUCKET_REPLICATION_CONFIG, BUCKET_TARGETS_FILE, BUCKET_VERSIONING_CONFIG, BucketMetadata,
+        is_canonical_vector_storage_bucket_id,
     };
     pub(crate) use crate::storage::storage_api::ecstore_object::WriteCommitGuard;
 

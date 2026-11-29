@@ -2868,10 +2868,20 @@ impl<T: Store> IamSys<T> {
             conditions: effective_args.conditions,
             is_owner: true,
         };
-        if let Some(policy) = resource_policy
-            && !policy.is_allowed(&bucket_args).await
-        {
-            return Ok(false);
+        if let Some(policy) = resource_policy {
+            if !policy.is_allowed(&bucket_args).await {
+                return Ok(false);
+            }
+            if let Some(parent) = auth.parent_account.as_deref().filter(|p| *p != effective_args.account)
+                && !policy
+                    .is_allowed(&BucketPolicyArgs {
+                        account: parent,
+                        ..bucket_args
+                    })
+                    .await
+            {
+                return Ok(false);
+            }
         }
         for boundary in &auth.boundaries {
             if !boundary.is_allowed(&effective_args).await {
@@ -2918,12 +2928,25 @@ impl<T: Store> IamSys<T> {
         }
         let resource_allowed = match resource_policy {
             Some(policy) => {
-                policy
+                if policy
                     .is_allowed(&BucketPolicyArgs {
                         is_owner: false,
                         ..bucket_args
                     })
                     .await
+                {
+                    true
+                } else if let Some(parent) = auth.parent_account.as_deref().filter(|p| *p != effective_args.account) {
+                    policy
+                        .is_allowed(&BucketPolicyArgs {
+                            account: parent,
+                            is_owner: false,
+                            ..bucket_args
+                        })
+                        .await
+                } else {
+                    false
+                }
             }
             None => false,
         };

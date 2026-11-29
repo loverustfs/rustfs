@@ -5,7 +5,11 @@
 
 use super::*;
 use crate::table_catalog::VectorBucketBindingV1;
+use rustfs_utils::crypto::{HmacSha256, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
+
+const CURSOR_MAC_DOMAIN: &[u8] = b"rustfs.s3vectors.resource-list.mac.v1\0";
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -14,12 +18,14 @@ pub(super) struct ResourceListCursor {
     context: String,
     pub(super) after: String,
     identity: String,
+    mac: String,
 }
 
 pub(super) struct ResourceListPagination {
     operation: Operation,
     context: String,
     prefix: Option<String>,
+    signing_key: Zeroizing<[u8; 32]>,
 }
 
 fn invalid_token() -> ProtocolError {
@@ -32,6 +38,13 @@ fn hash(value: &impl Serialize) -> Result<String, ProtocolError> {
         .map_err(|_| unavailable())
 }
 
+fn derive_signing_key(deployment: Uuid, secret: &[u8]) -> Result<Zeroizing<[u8; 32]>, ProtocolError> {
+    let mut mac = HmacSha256::new_from_slice(secret).map_err(|_| unavailable())?;
+    mac.update(b"rustfs.s3vectors.resource-list.key.v1\0");
+    mac.update(deployment.as_bytes());
+    Ok(Zeroizing::new(mac.finalize().into_bytes().into()))
+}
+
 impl ResourceListPagination {
     pub(super) fn for_request(
         service: &DefaultVectorUsecase,
@@ -41,21 +54,25 @@ impl ResourceListPagination {
     ) -> Result<Self, ProtocolError> {
         let app = service.server.installed_app_context().ok_or_else(unavailable)?;
         let deployment = app.object_store().id;
+        let root = app.action_credentials().get().ok_or_else(unavailable)?;
+        let signing_key = derive_signing_key(deployment, root.secret_key.as_bytes())?;
         let prefix = match request {
             Request::ListVectorBuckets(input) => input.prefix.as_deref(),
             Request::ListIndexes(input) => input.prefix.as_deref(),
             _ => return Err(unavailable()),
         };
-        Self::new(
+        Self::new_with_key(
             request.operation(),
             deployment,
             &service.region,
             authorization.verified.pagination_principal()?,
             prefix,
             parent,
+            signing_key,
         )
     }
 
+    #[cfg(test)]
     fn new(
         operation: Operation,
         deployment: Uuid,
@@ -63,6 +80,19 @@ impl ResourceListPagination {
         principal: [u8; 32],
         prefix: Option<&str>,
         parent: Option<&BucketHandle>,
+    ) -> Result<Self, ProtocolError> {
+        let signing_key = derive_signing_key(deployment, b"test-resource-list-root-secret")?;
+        Self::new_with_key(operation, deployment, region, principal, prefix, parent, signing_key)
+    }
+
+    fn new_with_key(
+        operation: Operation,
+        deployment: Uuid,
+        region: &str,
+        principal: [u8; 32],
+        prefix: Option<&str>,
+        parent: Option<&BucketHandle>,
+        signing_key: Zeroizing<[u8; 32]>,
     ) -> Result<Self, ProtocolError> {
         if deployment.is_nil()
             || !matches!(
@@ -90,7 +120,34 @@ impl ResourceListPagination {
             operation,
             context,
             prefix: prefix.map(str::to_owned),
+            signing_key,
         })
+    }
+
+    fn mac_input(version: u8, context: &str, after: &str, identity: &str) -> Result<Vec<u8>, ProtocolError> {
+        serde_json::to_vec(&(version, context, after, identity)).map_err(|_| unavailable())
+    }
+
+    fn compute_mac(&self, version: u8, context: &str, after: &str, identity: &str) -> Result<String, ProtocolError> {
+        let payload = Self::mac_input(version, context, after, identity)?;
+        let mut mac = HmacSha256::new_from_slice(self.signing_key.as_ref()).map_err(|_| unavailable())?;
+        mac.update(CURSOR_MAC_DOMAIN);
+        mac.update(&payload);
+        Ok(base64_simd::URL_SAFE_NO_PAD.encode_to_string(mac.finalize().into_bytes()))
+    }
+
+    fn verify_mac(&self, cursor: &ResourceListCursor) -> Result<(), ProtocolError> {
+        let tag = base64_simd::URL_SAFE_NO_PAD
+            .decode_to_vec(cursor.mac.as_bytes())
+            .map_err(|_| invalid_token())?;
+        if base64_simd::URL_SAFE_NO_PAD.encode_to_string(&tag) != cursor.mac {
+            return Err(invalid_token());
+        }
+        let payload = Self::mac_input(cursor.version, &cursor.context, &cursor.after, &cursor.identity)?;
+        let mut mac = HmacSha256::new_from_slice(self.signing_key.as_ref()).map_err(|_| unavailable())?;
+        mac.update(CURSOR_MAC_DOMAIN);
+        mac.update(&payload);
+        mac.verify_slice(&tag).map_err(|_| invalid_token())
     }
 
     fn validate_name(&self, name: &str) -> Result<(), ProtocolError> {
@@ -131,6 +188,7 @@ impl ResourceListPagination {
         {
             return Err(invalid_token());
         }
+        self.verify_mac(&cursor)?;
         self.validate_name(&cursor.after)?;
         Ok(Some(cursor))
     }
@@ -164,11 +222,14 @@ impl ResourceListPagination {
 
     pub(super) fn encode(&self, after: &str, bucket: &BucketHandle, table_id: Option<&str>) -> Result<String, ProtocolError> {
         self.validate_name(after).map_err(|_| unavailable())?;
+        let identity = self.identity(bucket, table_id)?;
+        let mac = self.compute_mac(1, &self.context, after, &identity)?;
         let cursor = ResourceListCursor {
             version: 1,
             context: self.context.clone(),
             after: after.to_owned(),
-            identity: self.identity(bucket, table_id)?,
+            identity,
+            mac,
         };
         let bytes = serde_json::to_vec(&cursor).map_err(|_| unavailable())?;
         let token = base64_simd::URL_SAFE_NO_PAD.encode_to_string(bytes);
@@ -281,7 +342,7 @@ mod tests {
         let owner = pagination(Operation::ListVectorBuckets, None);
         let name = "a".repeat(63);
         let token = owner.encode(&name, &bucket, None).unwrap();
-        assert_eq!(token.len(), 323);
+        assert!(token.len() <= 512);
         assert_eq!(owner.decode(Some(&token)).unwrap().unwrap().after, name);
         assert!(owner.encode(&"a".repeat(64), &bucket, None).is_err());
         assert!(
@@ -299,6 +360,9 @@ mod tests {
         let token = filtered.encode("page-bucket", &bucket, None).unwrap();
         let mut value: serde_json::Value =
             serde_json::from_slice(&base64_simd::URL_SAFE_NO_PAD.decode_to_vec(token.as_bytes()).unwrap()).unwrap();
+        value["after"] = json!("page-forged");
+        let forged_same_prefix = base64_simd::URL_SAFE_NO_PAD.encode_to_string(serde_json::to_vec(&value).unwrap());
+        assert_eq!(filtered.decode(Some(&forged_same_prefix)).err().unwrap().code(), ErrorCode::Validation);
         value["after"] = json!("another-bucket");
         let token = base64_simd::URL_SAFE_NO_PAD.encode_to_string(serde_json::to_vec(&value).unwrap());
         assert_eq!(filtered.decode(Some(&token)).err().unwrap().code(), ErrorCode::Validation);

@@ -557,6 +557,16 @@ pub fn table_bucket_catalog_metadata_prefix(bucket: &str) -> String {
 /// Internal physical names are reserved even if their identity record is missing.
 pub const BUCKET_VECTOR_STORAGE_PREFIX: &str = "rustfs-v-";
 
+/// Returns `true` when `name` matches an allocated physical Vector storage bucket ID
+/// (`rustfs-v-` followed by a 32- or 48-character lowercase hex digest/UUID), avoiding
+/// false-positive hijacking of pre-existing user S3 buckets such as `rustfs-v-prod`.
+pub fn is_canonical_vector_storage_bucket_id(name: &str) -> bool {
+    let Some(suffix) = name.strip_prefix(BUCKET_VECTOR_STORAGE_PREFIX) else {
+        return false;
+    };
+    matches!(suffix.len(), 32 | 48) && suffix.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 #[derive(Debug)]
 struct BucketIdentityConfigError(&'static str);
 
@@ -776,7 +786,7 @@ impl BucketMetadata {
     /// legacy migration path, which mints the sidecar first; it must not be
     /// rewritten by this migration.
     pub(crate) fn needs_bucket_creation_commit(&self) -> bool {
-        (self.lock_enabled || self.name.starts_with(BUCKET_VECTOR_STORAGE_PREFIX))
+        (self.lock_enabled || is_canonical_vector_storage_bucket_id(&self.name) || !self.bucket_identity_config_json.is_empty())
             && !self.bucket_creation_committed
             && self.bucket_incarnation_sidecar
             && !self.bucket_incarnation_id.is_nil()
@@ -818,7 +828,7 @@ impl BucketMetadata {
     /// # Errors
     /// Rejects unsupported records, conflicting family markers and incomplete bindings.
     pub fn bucket_kind(&self) -> Result<BucketKind> {
-        let reserved = self.name.starts_with(BUCKET_VECTOR_STORAGE_PREFIX);
+        let reserved = is_canonical_vector_storage_bucket_id(&self.name);
         let Some(record) = self.identity_record()? else {
             if reserved {
                 return Err(identity_config_error("managed bucket identity is missing"));
@@ -1494,6 +1504,13 @@ impl BucketMetadata {
                     | BUCKET_LIFECYCLE_CONFIG
                     | BUCKET_VERSIONING_CONFIG
                     | OBJECT_LOCK_CONFIG
+                    | BUCKET_NOTIFICATION_CONFIG
+                    | BUCKET_CORS_CONFIG
+                    | BUCKET_LOGGING_CONFIG
+                    | BUCKET_WEBSITE_CONFIG
+                    | BUCKET_ACCELERATE_CONFIG
+                    | BUCKET_REQUEST_PAYMENT_CONFIG
+                    | BUCKET_ACL_CONFIG
             )
         {
             return Err(identity_config_error("managed bucket configuration is immutable or unsupported"));
@@ -2104,7 +2121,7 @@ pub(crate) async fn load_bucket_metadata_parse_with_presence(
 
     // An absent reserved name carries only a presence result. A fabricated
     // default cannot establish a managed identity or be interpreted as General.
-    if parse && (persisted || !bucket.starts_with(BUCKET_VECTOR_STORAGE_PREFIX)) {
+    if parse && (persisted || !is_canonical_vector_storage_bucket_id(bucket)) {
         bm.parse_all_configs()?;
     }
 

@@ -2310,8 +2310,10 @@ impl DefaultObjectUsecase {
             put_extra_checksum_headers = additional_checksum_echo_pairs(&opts.want_checksum);
             rustfs_io_metrics::record_put_object_stage_duration_from("app_reader_checksum_setup", checksum_setup_stage_start);
         }
-        rustfs_io_metrics::record_put_object_path(put_path);
-        rustfs_io_metrics::record_put_object_stage_duration_from("ingress_prepare", ingress_stage_start);
+        if !matches!(origin, PutObjectOrigin::Managed { .. }) {
+            rustfs_io_metrics::record_put_object_path(put_path);
+            rustfs_io_metrics::record_put_object_stage_duration_from("ingress_prepare", ingress_stage_start);
+        }
 
         let (mut completion, request_context) = match &mut origin {
             PutObjectOrigin::Managed {

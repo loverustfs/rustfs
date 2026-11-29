@@ -64,8 +64,12 @@ impl VerifiedVectorRequest {
 
     pub(super) fn pagination_principal(&self) -> Result<[u8; 32], ProtocolError> {
         let credentials = self.envelope.credentials().ok_or_else(denied)?;
-        crate::vector::pagination::digest(&("vector-pagination-principal-v1", credentials.access_key()))
-            .map_err(|_| unavailable())
+        crate::vector::pagination::digest(&(
+            "vector-pagination-principal-v1",
+            credentials.access_key(),
+            credentials.session_token().unwrap_or_default(),
+        ))
+        .map_err(|_| unavailable())
     }
 
     #[cfg(test)]

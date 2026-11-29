@@ -317,6 +317,10 @@ pub(crate) mod metadata {
     pub(crate) fn table_catalog_path_hash(value: &str) -> String {
         super::ecstore_bucket::metadata::table_catalog_path_hash(value)
     }
+
+    pub(crate) fn is_canonical_vector_storage_bucket_id(name: &str) -> bool {
+        super::ecstore_bucket::metadata::is_canonical_vector_storage_bucket_id(name)
+    }
 }
 
 pub(crate) mod durability {

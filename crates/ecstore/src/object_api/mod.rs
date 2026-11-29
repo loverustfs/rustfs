@@ -63,6 +63,10 @@ pub(crate) const ENCRYPTED_PART_LAYOUT_QUORUM_SUFFIX: &str = "encrypted-part-lay
 /// movement) mints a new `data_dir`, invalidating the marker so the read falls
 /// back to the conservative full path instead of trusting a stale layout.
 pub(crate) const ENCRYPTED_FRAME_LAYOUT_FIXED8K_SUFFIX: &str = "encrypted-frame-layout-fixed8k-v1";
+/// Preserves the original write-time logical body revision (`data_dir`) across
+/// Pool Rebalance and Pool Decommission so durable Catalog/Vector/Iceberg
+/// `body_revision` references do not break when physical placement changes.
+pub const LOGICAL_BODY_REVISION_SUFFIX: &str = "logical-body-revision-v1";
 pub(crate) const ENV_RUSTFS_ENCRYPTED_RANGE_SEEK: &str = "RUSTFS_ENCRYPTED_RANGE_SEEK";
 pub(crate) const DEFAULT_RUSTFS_ENCRYPTED_RANGE_SEEK: bool = true;
 

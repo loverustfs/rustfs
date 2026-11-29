@@ -562,9 +562,12 @@ fn service_error_for_operation(operation: Operation, error: VectorServiceError) 
             source = next;
         }
     }
-    protocol_error_for_operation(operation, service_error(error))
+    protocol_error_for_operation(operation, service_error_for_operation_inner(operation, error))
 }
 fn service_error(error: VectorServiceError) -> ProtocolError {
+    service_error_for_operation_inner(Operation::GetVectorBucket, error)
+}
+fn service_error_for_operation_inner(operation: Operation, error: VectorServiceError) -> ProtocolError {
     let mut source: &(dyn std::error::Error + 'static) = &error;
     loop {
         if let Some(error) = source.downcast_ref::<rustfs_s3_types::S3Error>() {
@@ -581,16 +584,39 @@ fn service_error(error: VectorServiceError) -> ProtocolError {
     match error {
         VectorServiceError::Protocol(error) => error,
         VectorServiceError::Catalog(error) => catalog_error(error),
-        VectorServiceError::Input(_) | VectorServiceError::Filter(_) | VectorServiceError::InvalidMetadataShape { .. } => {
-            ProtocolError::validation("vectors", "invalid Vector data or filter")
+        VectorServiceError::Filter(err) => ProtocolError::validation("filter", err.to_string()),
+        VectorServiceError::InvalidMetadataShape { position } => {
+            ProtocolError::validation(format!("vectors[{position}].metadata"), "metadata must be a JSON object")
+        }
+        VectorServiceError::Input(err) => {
+            let field = match operation {
+                Operation::QueryVectors => "queryVector.float32",
+                Operation::CreateIndex => "metadataConfiguration.nonFilterableMetadataKeys",
+                _ => "vectors",
+            };
+            ProtocolError::validation(field, err.to_string())
         }
         VectorServiceError::OperationUnavailable(_) => unavailable(),
-        VectorServiceError::Dataset(
-            crate::vector::lance::DatasetError::InvalidVector(_)
-            | crate::vector::lance::DatasetError::DuplicateInputKey { .. }
-            | crate::vector::lance::DatasetError::InvalidQueryLimit
-            | crate::vector::lance::DatasetError::InvalidOffset,
-        ) => ProtocolError::validation("vectors", "invalid Vector data or query"),
+        VectorServiceError::Dataset(err) => match err {
+            crate::vector::lance::DatasetError::DuplicateInputKey { position } => {
+                ProtocolError::validation(format!("vectors[{position}].key"), "duplicate vector key in request batch")
+            }
+            crate::vector::lance::DatasetError::InvalidVector(inner) => {
+                let field = if operation == Operation::QueryVectors {
+                    "queryVector.float32"
+                } else {
+                    "vectors"
+                };
+                ProtocolError::validation(field, inner.to_string())
+            }
+            crate::vector::lance::DatasetError::InvalidQueryLimit => {
+                ProtocolError::validation("topK", "query topK exceeds supported bounds")
+            }
+            crate::vector::lance::DatasetError::InvalidOffset => {
+                ProtocolError::validation("nextToken", "invalid pagination offset")
+            }
+            _ => ProtocolError::new(ErrorCode::InternalServer, "Vector operation failed"),
+        },
         VectorServiceError::Manifest(crate::vector::lance::LanceManifestError::ExpectedHeadConflict) => {
             ProtocolError::new(ErrorCode::Conflict, "Vector Index changed")
         }

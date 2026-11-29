@@ -564,8 +564,9 @@ impl<B: TableCatalogObjectBackend> VectorService<B> {
         } else {
             (None, bound.adapter.open_catalog_entry(&bound.access, &bound.entry).await?, 0)
         };
+        let return_data = input.return_data.unwrap_or(false);
+        let return_metadata = input.return_metadata.unwrap_or(false);
         let batch_size = NonZeroUsize::new(64).ok_or(VectorServiceError::InvalidContext("invalid scan batch size"))?;
-        let start_offset = offset;
         let mut processed_bytes = 0_usize;
         let mut vectors = Vec::with_capacity(max_results);
         let more = 'scan: loop {
@@ -574,18 +575,30 @@ impl<B: TableCatalogObjectBackend> VectorService<B> {
                     offset,
                     batch_size,
                     VectorProjection {
-                        data: true,
-                        metadata: true,
+                        data: return_data,
+                        metadata: return_metadata,
                     },
                 )
                 .await?;
             let exhausted = batch.len() < batch_size.get();
             for row in batch {
                 let selected = offset % segments == segment;
-                let mut vector = dto::ListOutputVector {
+                if !selected {
+                    offset = offset.checked_add(1).ok_or(DatasetError::InvalidOffset)?;
+                    continue;
+                }
+                let vector = dto::ListOutputVector {
                     key: row.key,
-                    data: row.data.map(|float32| dto::VectorData { float32 }),
-                    metadata: row.metadata.map(Value::Object),
+                    data: if return_data {
+                        row.data.map(|float32| dto::VectorData { float32 })
+                    } else {
+                        None
+                    },
+                    metadata: if return_metadata {
+                        row.metadata.map(Value::Object)
+                    } else {
+                        None
+                    },
                 };
                 let row_bytes = serde_json::to_vec(&vector)
                     .map_err(|source| VectorServiceError::Bridge {
@@ -594,23 +607,15 @@ impl<B: TableCatalogObjectBackend> VectorService<B> {
                     })?
                     .len();
                 let next_bytes = processed_bytes.checked_add(row_bytes).ok_or(DatasetError::InvalidOffset)?;
-                if next_bytes > 1024 * 1024 || (selected && vectors.len() == max_results) {
-                    if offset == start_offset {
+                if next_bytes > 1024 * 1024 || vectors.len() == max_results {
+                    if vectors.is_empty() {
                         return Err(VectorServiceError::InvalidContext("one vector exceeds the ListVectors processing budget"));
                     }
                     break 'scan true;
                 }
                 processed_bytes = next_bytes;
                 offset = offset.checked_add(1).ok_or(DatasetError::InvalidOffset)?;
-                if selected {
-                    if !input.return_data.unwrap_or(false) {
-                        vector.data = None;
-                    }
-                    if !input.return_metadata.unwrap_or(false) {
-                        vector.metadata = None;
-                    }
-                    vectors.push(vector);
-                }
+                vectors.push(vector);
             }
             if exhausted {
                 break false;

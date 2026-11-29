@@ -4778,6 +4778,9 @@ impl SetDisks {
             &mut user_defined,
             crate::object_api::ENCRYPTED_FRAME_LAYOUT_FIXED8K_SUFFIX,
         );
+        if !opts.data_movement {
+            rustfs_utils::http::metadata_compat::remove_str(&mut user_defined, crate::object_api::LOGICAL_BODY_REVISION_SUFFIX);
+        }
         if crate::io_support::rio::encryption_frame_v2_enabled()
             && !opts.preserve_ciphertext
             && !opts.data_movement
@@ -10924,7 +10927,7 @@ impl crate::storage_api_contracts::object::ObjectOperations for SetDisks {
             // Only a concrete generation with a different identity is stale.
             if let Some(expected) = dobj.expected_identity
                 && (gerr.is_none() || matches!(gerr.as_ref(), Some(StorageError::MethodNotAllowed)))
-                && (goi.data_dir != expected.data_dir
+                && (goi.data_dir != expected.data_dir && goi.logical_body_revision() != expected.data_dir
                     || goi.mod_time != expected.mod_time
                     || goi.delete_marker != expected.delete_marker)
             {

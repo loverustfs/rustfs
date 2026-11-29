@@ -239,16 +239,19 @@ pub(super) async fn delete(
     dataset: Arc<Dataset>,
     keys: &[String],
     handler: Arc<dyn CommitHandler>,
-) -> Result<Dataset, DatasetError> {
+) -> Result<Option<Dataset>, DatasetError> {
     let uncommitted = DeleteBuilder::from_expr(dataset.clone(), key_filter(keys))
         .conflict_retries(0)
         .execute_uncommitted()
         .await?;
+    if uncommitted.num_deleted_rows == 0 {
+        return Ok(None);
+    }
     let mut commit = commit_builder(dataset, handler);
     if let Some(affected_rows) = uncommitted.affected_rows {
         commit = commit.with_affected_rows(affected_rows);
     }
-    Ok(commit.execute(uncommitted.transaction).await?)
+    Ok(Some(commit.execute(uncommitted.transaction).await?))
 }
 
 fn commit_builder(dataset: Arc<Dataset>, handler: Arc<dyn CommitHandler>) -> CommitBuilder<'static> {

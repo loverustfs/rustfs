@@ -77,6 +77,14 @@ fn dispatch_uses_signing_scope_without_claiming_action_named_s3_objects() {
         let request = http::Request::builder().uri(uri).body(()).unwrap();
         assert_eq!(claims_vector_service(&request), expected);
     }
+    // An ordinary S3 Authorization header must not be hijacked by a spurious s3vectors query parameter.
+    let s3_with_spurious_query = http::Request::builder()
+        .method(Method::GET)
+        .uri("/bucket/key?X-Amz-Credential=test%2F20261121%2Fus-east-1%2Fs3vectors%2Faws4_request")
+        .header(http::header::AUTHORIZATION, signed_hint("s3"))
+        .body(())
+        .unwrap();
+    assert!(!claims_vector_service(&s3_with_spurious_query));
 }
 
 #[tokio::test]
@@ -187,7 +195,10 @@ async fn production_dispatch_routes_vector_requests_to_vector_gateway() {
     for (name, value) in signed.headers() {
         request = request.header(name, value);
     }
-    let mut request = request.body(Full::new(bytes::Bytes::from_static(body))).unwrap();
+    let mut request = request
+        .header(http::header::CONTENT_LENGTH, body.len())
+        .body(Full::new(bytes::Bytes::from_static(body)))
+        .unwrap();
     request
         .extensions_mut()
         .insert(crate::app::storage_api::vector_usecase::RequestContext::fallback());

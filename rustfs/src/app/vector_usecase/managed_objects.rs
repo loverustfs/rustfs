@@ -108,7 +108,7 @@ impl CatalogManagedCandidateReader for ManagedLanceObjects {
         };
         Ok(Some(TableCatalogObject {
             data: bytes.to_vec(),
-            body_revision: info.data_dir.filter(|revision| !revision.is_nil()),
+            body_revision: info.logical_body_revision(),
             etag: info.etag,
             mod_time: info.mod_time,
         }))
@@ -165,7 +165,7 @@ impl ManagedLanceObjects {
                 source: Box::new(source),
             })?;
         Ok(TableCatalogObjectMetadata {
-            body_revision: info.data_dir.filter(|revision| !revision.is_nil()),
+            body_revision: info.logical_body_revision(),
             etag: info.etag,
             mod_time: info.mod_time,
             size,
@@ -629,19 +629,34 @@ impl ManagedDatasetMultipart for ManagedObjectMultipartSession {
         if measured != Some(size) {
             return Err(Self::invalid("multipart part byte count differs from its declared length"));
         }
-        let mut state = self.state.lock().await;
-        if state.aborted || state.completing.is_some() || state.parts.contains_key(&part_number) {
-            return Err(Self::invalid("multipart part is duplicated or the upload is sealed"));
+        {
+            let mut state = self.state.lock().await;
+            if state.aborted || state.completing.is_some() || state.parts.contains_key(&part_number) {
+                return Err(Self::invalid("multipart part is duplicated or the upload is sealed"));
+            }
+            state.parts.insert(part_number, None);
         }
-        state.parts.insert(part_number, None);
-        // UploadPart keeps the application's native cancellation semantics.
-        let receipt = self
+        // UploadPart keeps the application's native cancellation semantics without holding the session lock across network/disk I/O.
+        let upload_result = self
             .objects
             .usecase
             .managed_upload_part(&self.upload, part_number, size, futures::stream::iter(content.into_iter().map(Ok)))
             .await
-            .map_err(|error| ManagedLanceObjects::error("write Managed Dataset part", self.key.as_str(), error))?;
+            .map_err(|error| ManagedLanceObjects::error("write Managed Dataset part", self.key.as_str(), error));
+        let mut state = self.state.lock().await;
+        let receipt = match upload_result {
+            Ok(receipt) => receipt,
+            Err(err) => {
+                state.parts.remove(&part_number);
+                return Err(err);
+            }
+        };
+        if state.aborted || state.completing.is_some() {
+            state.parts.remove(&part_number);
+            return Err(Self::invalid("multipart upload was sealed or aborted during part upload"));
+        }
         if receipt.part_num != usize::from(part_number) || receipt.etag.as_ref().is_none_or(String::is_empty) {
+            state.parts.remove(&part_number);
             return Err(Self::invalid("multipart response has no exact part receipt"));
         }
         state.parts.insert(part_number, Some((receipt, size)));

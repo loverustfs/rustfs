@@ -151,7 +151,7 @@ async fn read_record(store: &Arc<storage::ECStore>, key: &str, remaining: &mut u
             return record;
         }
     };
-    record.body_revision = reader.object_info.data_dir;
+    record.body_revision = reader.object_info.logical_body_revision();
     record.etag = reader.object_info.etag.clone();
     record.mod_time = reader.object_info.mod_time.map(|time| time.to_string());
     record.declared_length = Some(reader.object_info.size);

@@ -81,6 +81,7 @@ pub(crate) struct SessionState {
 pub(crate) struct PaginationSession {
     session_signing_key: Zeroizing<[u8; 32]>,
     pub state: SessionState,
+    state_digest: std::sync::OnceLock<[u8; 32]>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -150,6 +151,7 @@ impl PaginationSession {
         let session = Self {
             session_signing_key,
             state,
+            state_digest: std::sync::OnceLock::new(),
         };
         session.validate()?;
         Ok(session)
@@ -202,6 +204,7 @@ impl PaginationSession {
         let session = Self {
             session_signing_key,
             state,
+            state_digest: std::sync::OnceLock::new(),
         };
         if session.id() != expected_id {
             return Err(PaginationError::CorruptSession);
@@ -210,11 +213,20 @@ impl PaginationSession {
         Ok(session)
     }
 
+    fn cached_state_digest(&self) -> Result<[u8; 32], PaginationError> {
+        if let Some(cached) = self.state_digest.get() {
+            return Ok(*cached);
+        }
+        let computed = digest(&self.state)?;
+        let _ = self.state_digest.set(computed);
+        Ok(computed)
+    }
+
     pub(crate) fn token(&self, position: u64) -> Result<String, PaginationError> {
         let claims = TokenClaims {
             version: 1,
             session_id: self.id(),
-            state_digest: digest(&self.state)?,
+            state_digest: self.cached_state_digest()?,
             binding: self.state.binding.clone(),
             snapshot_version: self.state.snapshot_version,
             snapshot_digest: self.state.snapshot_digest,
@@ -243,7 +255,7 @@ impl PaginationSession {
         mac.verify_slice(&token.tag).map_err(|_| PaginationError::InvalidToken)?;
         let claims = &token.claims;
         if claims.session_id != self.id()
-            || claims.state_digest != digest(&self.state)?
+            || claims.state_digest != self.cached_state_digest()?
             || &claims.binding != binding
             || claims.binding != self.state.binding
             || claims.snapshot_version != self.state.snapshot_version

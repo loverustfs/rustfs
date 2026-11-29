@@ -495,6 +495,12 @@ impl Operation for SetBucketQuotaHandler {
             check_key_valid(get_session_token(req.uri(), req.headers()).unwrap_or_default(), cred.access_key()).await?;
 
         let bucket = bucket_from_params_or_query(&params, req.uri());
+        if crate::admin::storage_api::bucket::metadata::is_canonical_vector_storage_bucket_id(&bucket) {
+            return Err(s3_error!(
+                InvalidBucketName,
+                "managed Vector storage buckets are not addressable via S3 admin quota API"
+            ));
+        }
         validate_quota_bucket_name(&bucket)?;
 
         validate_admin_request_with_bucket(
@@ -637,6 +643,12 @@ impl Operation for GetBucketQuotaHandler {
             check_key_valid(get_session_token(req.uri(), req.headers()).unwrap_or_default(), cred.access_key()).await?;
 
         let bucket = bucket_from_params_or_query(&params, req.uri());
+        if crate::admin::storage_api::bucket::metadata::is_canonical_vector_storage_bucket_id(&bucket) {
+            return Err(s3_error!(
+                InvalidBucketName,
+                "managed Vector storage buckets are not addressable via S3 admin quota API"
+            ));
+        }
         validate_quota_bucket_name(&bucket)?;
         validate_admin_request_with_bucket(
             req.headers(),

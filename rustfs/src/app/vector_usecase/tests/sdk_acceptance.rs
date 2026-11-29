@@ -436,13 +436,11 @@ fn vector_aws_sdk_business_operations_use_real_iam_and_storage() {
                 .send()
                 .await
                 .unwrap();
-            let stored = client
-                .get_vector_bucket_policy()
-                .vector_bucket_name(&bucket)
-                .send()
-                .await
-                .unwrap();
-            assert!(stored.policy().is_none());
+            assert_sdk_error!(
+                client.get_vector_bucket_policy().vector_bucket_name(&bucket).send().await,
+                "NotFoundException",
+                404
+            );
             client.get_vector_bucket().vector_bucket_name(&bucket).send().await.unwrap();
 
             let created = client

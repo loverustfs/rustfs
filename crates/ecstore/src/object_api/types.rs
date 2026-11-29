@@ -1878,6 +1878,17 @@ pub struct ObjectInfo {
     pub ec_block_size: Option<usize>,
 }
 
+impl ObjectInfo {
+    /// Logical body revision stable across Pool Rebalance and Pool Decommission.
+    /// Reads the preserved internal revision marker if migrated, falling back to `data_dir`.
+    pub fn logical_body_revision(&self) -> Option<Uuid> {
+        rustfs_utils::http::get_consistent_str(&self.user_defined, super::LOGICAL_BODY_REVISION_SUFFIX)
+            .and_then(|value| Uuid::parse_str(value).ok())
+            .filter(|id| !id.is_nil())
+            .or_else(|| self.data_dir.filter(|id| !id.is_nil()))
+    }
+}
+
 impl Default for ObjectInfo {
     fn default() -> Self {
         Self {
