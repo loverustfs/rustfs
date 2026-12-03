@@ -1,0 +1,2781 @@
+{
+  "profile_name": "release-gate",
+  "comparison_workload": {
+    "scenarios": [
+      {
+        "kind": "small-put-storm",
+        "enabled": true,
+        "concurrency_steps": [
+          64,
+          128,
+          256,
+          512
+        ],
+        "step_duration_secs": 5,
+        "small_object_bytes": 16384,
+        "large_object_bytes": 33554432,
+        "multipart_part_bytes": 5242880,
+        "multipart_parts_count": 4,
+        "hot_key_count": 4,
+        "seed_objects": 256,
+        "enable_versioning": false
+      },
+      {
+        "kind": "hot-key-contention",
+        "enabled": true,
+        "concurrency_steps": [
+          32,
+          64,
+          128,
+          256
+        ],
+        "step_duration_secs": 5,
+        "small_object_bytes": 4096,
+        "large_object_bytes": 33554432,
+        "multipart_part_bytes": 5242880,
+        "multipart_parts_count": 4,
+        "hot_key_count": 4,
+        "seed_objects": 16,
+        "enable_versioning": true
+      },
+      {
+        "kind": "multipart-blitz",
+        "enabled": true,
+        "concurrency_steps": [
+          32,
+          64,
+          128,
+          192
+        ],
+        "step_duration_secs": 6,
+        "small_object_bytes": 8192,
+        "large_object_bytes": 33554432,
+        "multipart_part_bytes": 5242880,
+        "multipart_parts_count": 3,
+        "hot_key_count": 4,
+        "seed_objects": 64,
+        "enable_versioning": false
+      },
+      {
+        "kind": "read-list-saturation",
+        "enabled": true,
+        "concurrency_steps": [
+          64,
+          128,
+          256,
+          512
+        ],
+        "step_duration_secs": 5,
+        "small_object_bytes": 32768,
+        "large_object_bytes": 33554432,
+        "multipart_part_bytes": 5242880,
+        "multipart_parts_count": 4,
+        "hot_key_count": 4,
+        "seed_objects": 300,
+        "enable_versioning": false
+      },
+      {
+        "kind": "mixed-release-gate",
+        "enabled": true,
+        "concurrency_steps": [
+          64,
+          128,
+          256,
+          512
+        ],
+        "step_duration_secs": 5,
+        "small_object_bytes": 8192,
+        "large_object_bytes": 33554432,
+        "multipart_part_bytes": 5242880,
+        "multipart_parts_count": 2,
+        "hot_key_count": 4,
+        "seed_objects": 200,
+        "enable_versioning": false
+      },
+      {
+        "kind": "readiness-recovery",
+        "enabled": true,
+        "concurrency_steps": [
+          64
+        ],
+        "step_duration_secs": 10,
+        "small_object_bytes": 4096,
+        "large_object_bytes": 33554432,
+        "multipart_part_bytes": 5242880,
+        "multipart_parts_count": 4,
+        "hot_key_count": 4,
+        "seed_objects": 64,
+        "enable_versioning": false
+      }
+    ],
+    "protocol": "http1",
+    "request_timeout_secs": 35,
+    "unsigned_payload": true,
+    "sdk_retry_shadow": false
+  },
+  "generated_at_utc": "2026-12-03T04:11:59.777081668+00:00",
+  "cluster_mode": "spawn-local-4x4",
+  "endpoints": [
+    "http://127.0.0.1:33855",
+    "http://127.0.0.1:34765",
+    "http://127.0.0.1:39177",
+    "http://127.0.0.1:37661"
+  ],
+  "otlp_batches_received": 1323,
+  "total_requests": 19781,
+  "safe_concurrency_ceiling": 128,
+  "total_503": 323,
+  "total_500": 0,
+  "overall_503_rate": 0.016329,
+  "gate_evaluation": {
+    "passed": false,
+    "violations": [
+      "multipart-blitz c=128: 1/456 first-attempt failures (limit 0.200%), including 0 failures subject to the ordinary budget (limit 0.200%)"
+    ]
+  },
+  "ranked_root_causes": [
+    {
+      "rank": 1,
+      "canonical_cause": "readiness_pending",
+      "count": 162,
+      "share_percent": 50.15,
+      "affected_scenarios": [
+        "readiness-recovery@c=64"
+      ],
+      "dominant_cliff_bucket": "<10ms (immediate_reject)",
+      "server_code_location_hint": "rustfs/src/server/readiness.rs & rustfs/src/server/health.rs",
+      "recommended_remediation": "Route client load via /health/ready or /minio/health/cluster so restarting nodes are drained until FullReady"
+    },
+    {
+      "rank": 2,
+      "canonical_cause": "namespace_lock_timeout",
+      "count": 129,
+      "share_percent": 39.94,
+      "affected_scenarios": [
+        "hot-key-contention@c=128",
+        "hot-key-contention@c=256",
+        "hot-key-contention@c=64",
+        "mixed-release-gate@c=512",
+        "multipart-blitz@c=128",
+        "multipart-blitz@c=192"
+      ],
+      "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+      "server_code_location_hint": "crates/lock/src/distributed_lock.rs & crates/lock/src/fast_lock/state.rs (RUSTFS_OBJECT_LOCK_ACQUIRE_TIMEOUT=5s)",
+      "recommended_remediation": "Enable internode channel isolation so bulk I/O cannot stall Lock/UnLock RPCs; mitigate writer-preference reader starvation on hot keys"
+    },
+    {
+      "rank": 3,
+      "canonical_cause": "storage_read_quorum",
+      "count": 24,
+      "share_percent": 7.43,
+      "affected_scenarios": [
+        "mixed-release-gate@c=512"
+      ],
+      "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+      "server_code_location_hint": "rustfs/src/storage/sse.rs (SlowDownRead) & crates/ecstore/src/runtime/instance.rs (ListReadBudget=64, 5s walk_dir timeout)",
+      "recommended_remediation": "Isolate internode bulk ReadAll/BatchReadVersion channels and prevent ListReadBudget starvation of metadata quorum reads"
+    },
+    {
+      "rank": 4,
+      "canonical_cause": "service_unavailable_unattributed",
+      "count": 5,
+      "share_percent": 1.55,
+      "affected_scenarios": [
+        "mixed-release-gate@c=256",
+        "mixed-release-gate@c=512"
+      ],
+      "dominant_cliff_bucket": ">12.5s (30s_rpc_or_stall)",
+      "server_code_location_hint": "rustfs/src/error.rs & rustfs/src/server/gateway_handlers/error.rs",
+      "recommended_remediation": "Inspect x-rustfs-503-subcause header, OTLP metric deltas, and /rustfs/admin/v3/top/locks snapshot in artifacts"
+    },
+    {
+      "rank": 5,
+      "canonical_cause": "service_unavailable_5s_timeout_cliff",
+      "count": 2,
+      "share_percent": 0.62,
+      "affected_scenarios": [
+        "mixed-release-gate@c=256",
+        "readiness-recovery@c=64"
+      ],
+      "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+      "server_code_location_hint": "rustfs/src/error.rs & rustfs/src/server/gateway_handlers/error.rs",
+      "recommended_remediation": "Inspect x-rustfs-503-subcause header, OTLP metric deltas, and /rustfs/admin/v3/top/locks snapshot in artifacts"
+    },
+    {
+      "rank": 6,
+      "canonical_cause": "storage_timeout",
+      "count": 1,
+      "share_percent": 0.31,
+      "affected_scenarios": [
+        "mixed-release-gate@c=512"
+      ],
+      "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+      "server_code_location_hint": "crates/config/src/constants/drive.rs (RUSTFS_DRIVE_METADATA_TIMEOUT_SECS=5s) & ecstore remote_disk",
+      "recommended_remediation": "Isolate internode bulk RPCs from metadata RPCs and tune RUSTFS_DRIVE_TIMEOUT_PROFILE=high_latency on shared/rotational media"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario": "small-put-storm",
+      "description": "4KiB-64KiB concurrent PUT/GET storm stressing internode gRPC channel concurrency, H2 window, fsync group commit, and replay cache",
+      "first_503_concurrency_knee": null,
+      "max_zero_503_concurrency": 512,
+      "total_requests": 3901,
+      "total_503": 0,
+      "total_500": 0,
+      "steps": [
+        {
+          "concurrency": 64,
+          "duration_secs": 5.39,
+          "total_requests": 785,
+          "qps": 145.6,
+          "first_attempts": {
+            "operations": {
+              "GetObject": {
+                "success": 330,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 455,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 785,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 785,
+            "avg_ms": 423.9309770700637,
+            "p50_ms": 463.625,
+            "p95_ms": 781.487,
+            "p99_ms": 882.676,
+            "p999_ms": 1023.355,
+            "max_ms": 1104.71,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 100,
+              "150-450ms (~250ms_large_put_gate)": 281,
+              "450-2500ms (backoff_wait)": 404
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 27.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 4.688,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 73.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 127.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 48.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 32.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 32.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 32.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 20496.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 19272.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 12364.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 20308.0
+          }
+        },
+        {
+          "concurrency": 128,
+          "duration_secs": 5.77,
+          "total_requests": 887,
+          "qps": 153.8,
+          "first_attempts": {
+            "operations": {
+              "GetObject": {
+                "success": 445,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 442,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 887,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 887,
+            "avg_ms": 784.890281848929,
+            "p50_ms": 702.306,
+            "p95_ms": 1597.83,
+            "p99_ms": 1812.127,
+            "p999_ms": 2064.394,
+            "max_ms": 2096.003,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 36,
+              "150-450ms (~250ms_large_put_gate)": 298,
+              "450-2500ms (backoff_wait)": 553
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 70.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 7.813,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 111.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 110.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 60.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 84.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 60.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 60.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 22021.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 21792.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 13997.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 21503.0
+          }
+        },
+        {
+          "concurrency": 256,
+          "duration_secs": 6.5,
+          "total_requests": 990,
+          "qps": 152.3,
+          "first_attempts": {
+            "operations": {
+              "GetObject": {
+                "success": 520,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 470,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 990,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 990,
+            "avg_ms": 1463.2882222222222,
+            "p50_ms": 1083.845,
+            "p95_ms": 3068.228,
+            "p99_ms": 3569.57,
+            "p999_ms": 3864.116,
+            "max_ms": 4189.678,
+            "cliff_buckets": {
+              "150-450ms (~250ms_large_put_gate)": 73,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 141,
+              "450-2500ms (backoff_wait)": 776
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 89.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 12.5,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 133.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 115.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 34.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 25.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 25.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 25.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 25857.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 25554.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 17203.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 25374.0
+          }
+        },
+        {
+          "concurrency": 512,
+          "duration_secs": 7.41,
+          "total_requests": 1239,
+          "qps": 167.3,
+          "first_attempts": {
+            "operations": {
+              "GetObject": {
+                "success": 708,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 531,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 1239,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 1239,
+            "avg_ms": 2570.3086359967715,
+            "p50_ms": 1607.616,
+            "p95_ms": 7014.736,
+            "p99_ms": 7066.673,
+            "p999_ms": 7144.415,
+            "max_ms": 7148.928,
+            "cliff_buckets": {
+              "150-450ms (~250ms_large_put_gate)": 50,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 179,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 212,
+              "450-2500ms (backoff_wait)": 726,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 72
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 68.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 37.5,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 173.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 137.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 100.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 109.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 112.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 109.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 28542.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 27734.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 21646.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 28604.0
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "hot-key-contention",
+      "description": "High-concurrency mixed PUT/GET/HEAD/DELETE on K hot keys stressing distributed namespace locks, writer-preference starvation, and remote lock breaker",
+      "first_503_concurrency_knee": 64,
+      "max_zero_503_concurrency": 32,
+      "total_requests": 2403,
+      "total_503": 115,
+      "total_500": 0,
+      "steps": [
+        {
+          "concurrency": 32,
+          "duration_secs": 5.61,
+          "total_requests": 368,
+          "qps": 65.6,
+          "first_attempts": {
+            "operations": {
+              "DeleteObject": {
+                "success": 30,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "GetObject": {
+                "success": 92,
+                "expected_not_found": 83,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "HeadObject": {
+                "success": 39,
+                "expected_not_found": 32,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 92,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 253,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 253,
+            "avg_ms": 567.1543399209486,
+            "p50_ms": 303.335,
+            "p95_ms": 2147.59,
+            "p99_ms": 3380.235,
+            "p999_ms": 3964.727,
+            "max_ms": 3964.727,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 88,
+              "150-450ms (~250ms_large_put_gate)": 73,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 9,
+              "450-2500ms (backoff_wait)": 80,
+              "<10ms (immediate_reject)": 3
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 72.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": -57.813,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 6.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 22.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": 18.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": 13.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=4xx}": 7.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:CreateBucket,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutBucketVersioning,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 30.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 376.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 344.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 384.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 432.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 15163.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 17916.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 10778.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 16274.0
+          }
+        },
+        {
+          "concurrency": 64,
+          "duration_secs": 8.04,
+          "total_requests": 529,
+          "qps": 65.8,
+          "first_attempts": {
+            "operations": {
+              "DeleteObject": {
+                "success": 40,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 1
+                }
+              },
+              "GetObject": {
+                "success": 165,
+                "expected_not_found": 104,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "HeadObject": {
+                "success": 68,
+                "expected_not_found": 46,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 95,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 10
+                }
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 368,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 11,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.020794,
+          "causes_breakdown": {
+            "namespace_lock_timeout": 11
+          },
+          "s3_codes_breakdown": {
+            "ServiceUnavailable": 11
+          },
+          "operations_503_breakdown": {
+            "DeleteObject": 1,
+            "PutObject": 10
+          },
+          "endpoint_503_skew": {
+            "http://127.0.0.1:33855": 4,
+            "http://127.0.0.1:34765": 3,
+            "http://127.0.0.1:37661": 1,
+            "http://127.0.0.1:39177": 3
+          },
+          "ok_latency": {
+            "count": 368,
+            "avg_ms": 723.2534048913043,
+            "p50_ms": 281.997,
+            "p95_ms": 2958.223,
+            "p99_ms": 4803.66,
+            "p999_ms": 5007.994,
+            "max_ms": 5007.994,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 149,
+              "150-450ms (~250ms_large_put_gate)": 63,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 18,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 8,
+              "450-2500ms (backoff_wait)": 130
+            }
+          },
+          "err_503_latency": {
+            "count": 11,
+            "avg_ms": 5034.852,
+            "p50_ms": 5019.523,
+            "p95_ms": 5118.681,
+            "p99_ms": 5118.681,
+            "p999_ms": 5118.681,
+            "max_ms": 5118.681,
+            "cliff_buckets": {
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 11
+            }
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 171.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 3.125,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": 3.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,subcause=namespace_lock_timeout}": 1.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": 3.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 12.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=5xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 44.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": 20.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": 19.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=4xx}": 13.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 21.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": 3.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,reason=timeout,resource_class=object_namespace}": 1.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": 3.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 24.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 24.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 24.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 24.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 11855.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 12497.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 7942.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 12678.0
+          }
+        },
+        {
+          "concurrency": 128,
+          "duration_secs": 8.55,
+          "total_requests": 667,
+          "qps": 78.0,
+          "first_attempts": {
+            "operations": {
+              "DeleteObject": {
+                "success": 40,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 2
+                }
+              },
+              "GetObject": {
+                "success": 151,
+                "expected_not_found": 202,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "HeadObject": {
+                "success": 89,
+                "expected_not_found": 70,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 89,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 24
+                }
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 369,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 26,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.038981,
+          "causes_breakdown": {
+            "namespace_lock_timeout": 26
+          },
+          "s3_codes_breakdown": {
+            "ServiceUnavailable": 26
+          },
+          "operations_503_breakdown": {
+            "DeleteObject": 2,
+            "PutObject": 24
+          },
+          "endpoint_503_skew": {
+            "http://127.0.0.1:33855": 4,
+            "http://127.0.0.1:34765": 1,
+            "http://127.0.0.1:37661": 11,
+            "http://127.0.0.1:39177": 10
+          },
+          "ok_latency": {
+            "count": 369,
+            "avg_ms": 1187.860891598916,
+            "p50_ms": 329.367,
+            "p95_ms": 4712.809,
+            "p99_ms": 5472.417,
+            "p999_ms": 5704.929,
+            "max_ms": 5704.929,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 49,
+              "150-450ms (~250ms_large_put_gate)": 184,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 56,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 27,
+              "450-2500ms (backoff_wait)": 53
+            }
+          },
+          "err_503_latency": {
+            "count": 26,
+            "avg_ms": 5395.946653846154,
+            "p50_ms": 5531.949,
+            "p95_ms": 5712.162,
+            "p99_ms": 5719.597,
+            "p999_ms": 5719.597,
+            "max_ms": 5719.597,
+            "cliff_buckets": {
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 26
+            }
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 142.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 1.563,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": 1.0,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=recover_delete,reason=timeout,resource_class=object_namespace}": 1.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,subcause=namespace_lock_timeout}": 2.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": 1.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 10.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=5xx}": 2.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 39.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": 46.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": 26.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=4xx}": 21.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 24.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": 1.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,reason=timeout,resource_class=object_namespace}": 2.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": 1.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 96.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 64.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 64.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 64.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 13793.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 14930.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 9759.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 14627.0
+          }
+        },
+        {
+          "concurrency": 256,
+          "duration_secs": 8.8,
+          "total_requests": 839,
+          "qps": 95.4,
+          "first_attempts": {
+            "operations": {
+              "DeleteObject": {
+                "success": 33,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 14
+                }
+              },
+              "GetObject": {
+                "success": 216,
+                "expected_not_found": 237,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "HeadObject": {
+                "success": 103,
+                "expected_not_found": 106,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 66,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 64
+                }
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 418,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 78,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.092968,
+          "causes_breakdown": {
+            "namespace_lock_timeout": 78
+          },
+          "s3_codes_breakdown": {
+            "ServiceUnavailable": 78
+          },
+          "operations_503_breakdown": {
+            "DeleteObject": 14,
+            "PutObject": 64
+          },
+          "endpoint_503_skew": {
+            "http://127.0.0.1:33855": 5,
+            "http://127.0.0.1:34765": 25,
+            "http://127.0.0.1:37661": 24,
+            "http://127.0.0.1:39177": 24
+          },
+          "ok_latency": {
+            "count": 418,
+            "avg_ms": 1717.2942966507178,
+            "p50_ms": 604.668,
+            "p95_ms": 5846.912,
+            "p99_ms": 6417.225,
+            "p999_ms": 6684.649,
+            "max_ms": 6684.649,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 3,
+              "150-450ms (~250ms_large_put_gate)": 92,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 51,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 64,
+              "450-2500ms (backoff_wait)": 204,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 4
+            }
+          },
+          "err_503_latency": {
+            "count": 78,
+            "avg_ms": 6200.762064102564,
+            "p50_ms": 6369.133,
+            "p95_ms": 6605.766,
+            "p99_ms": 6644.713,
+            "p999_ms": 6658.103,
+            "max_ms": 6658.103,
+            "cliff_buckets": {
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 48,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 30
+            }
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 13.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 126.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive2,node=StringValue(\"172.27.64.6\")}": 13.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,node=StringValue(\"172.27.64.6\")}": 13.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 18.75,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": 20.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,subcause=namespace_lock_timeout}": 2.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": 20.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=5xx}": 2.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 53.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": 58.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": 25.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=4xx}": 26.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 15.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": 20.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,reason=timeout,resource_class=object_namespace}": 2.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": 20.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 184.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 216.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 216.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 392.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 15615.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 16679.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 11556.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 16564.0
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "multipart-blitz",
+      "description": "Concurrent CreateMultipartUpload + small/large UploadPart + UploadPartCopy + >=32MiB PutObject stressing foreground write admission semaphore",
+      "first_503_concurrency_knee": 128,
+      "max_zero_503_concurrency": 64,
+      "total_requests": 1436,
+      "total_503": 4,
+      "total_500": 0,
+      "steps": [
+        {
+          "concurrency": 32,
+          "duration_secs": 11.74,
+          "total_requests": 122,
+          "qps": 10.4,
+          "first_attempts": {
+            "operations": {
+              "CompleteMultipartUpload": {
+                "success": 21,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "CreateMultipartUpload": {
+                "success": 21,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 17,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "UploadPart": {
+                "success": 57,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "UploadPartCopy": {
+                "success": 6,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 122,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 122,
+            "avg_ms": 2658.204647540984,
+            "p50_ms": 1503.252,
+            "p95_ms": 6960.029,
+            "p99_ms": 8287.53,
+            "p999_ms": 8461.047,
+            "max_ms": 8461.047,
+            "cliff_buckets": {
+              "150-450ms (~250ms_large_put_gate)": 3,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 8,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 14,
+              "450-2500ms (backoff_wait)": 82,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 15
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 4.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 14.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 123.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CompleteMultipartUpload,outcome=2xx}": 5.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": 6.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 20.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": 14.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": 1.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:33855}": 760.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:34765}": 744.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:37661}": 760.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:39177}": 760.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 90.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 72.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 82.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 65.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 9856.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 9346.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 6716.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 9596.0
+          }
+        },
+        {
+          "concurrency": 64,
+          "duration_secs": 20.94,
+          "total_requests": 230,
+          "qps": 11.0,
+          "first_attempts": {
+            "operations": {
+              "CompleteMultipartUpload": {
+                "success": 41,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "CreateMultipartUpload": {
+                "success": 41,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 25,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "UploadPart": {
+                "success": 110,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "UploadPartCopy": {
+                "success": 13,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 230,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 230,
+            "avg_ms": 4805.025443478261,
+            "p50_ms": 2688.621,
+            "p95_ms": 12830.749,
+            "p99_ms": 13006.456,
+            "p999_ms": 14777.013,
+            "max_ms": 14777.013,
+            "cliff_buckets": {
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 57,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 9,
+              "450-2500ms (backoff_wait)": 100,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 49,
+              ">12.5s (30s_rpc_or_stall)": 15
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 8.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 29.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 106.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CompleteMultipartUpload,outcome=2xx}": 10.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": 29.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": 3.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:33855}": 1480.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:34765}": 1496.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:37661}": 1464.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:39177}": 1464.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 191.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 197.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 185.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 196.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 14579.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 14013.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 10928.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 14125.0
+          }
+        },
+        {
+          "concurrency": 128,
+          "duration_secs": 42.73,
+          "total_requests": 456,
+          "qps": 10.7,
+          "first_attempts": {
+            "operations": {
+              "CompleteMultipartUpload": {
+                "success": 82,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "CreateMultipartUpload": {
+                "success": 82,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 45,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 1
+                }
+              },
+              "UploadPart": {
+                "success": 221,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "UploadPartCopy": {
+                "success": 25,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 455,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 1,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.002193,
+          "causes_breakdown": {
+            "namespace_lock_timeout": 1
+          },
+          "s3_codes_breakdown": {
+            "ServiceUnavailable": 1
+          },
+          "operations_503_breakdown": {
+            "PutObject": 1
+          },
+          "endpoint_503_skew": {
+            "http://127.0.0.1:33855": 1
+          },
+          "ok_latency": {
+            "count": 455,
+            "avg_ms": 9677.706400000001,
+            "p50_ms": 4990.101,
+            "p95_ms": 25313.633,
+            "p99_ms": 27657.222,
+            "p999_ms": 31853.486,
+            "max_ms": 31853.486,
+            "cliff_buckets": {
+              "150-450ms (~250ms_large_put_gate)": 3,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 135,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 103,
+              "450-2500ms (backoff_wait)": 14,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 74,
+              ">12.5s (30s_rpc_or_stall)": 126
+            }
+          },
+          "err_503_latency": {
+            "count": 1,
+            "avg_ms": 18856.449,
+            "p50_ms": 18856.449,
+            "p95_ms": 18856.449,
+            "p99_ms": 18856.449,
+            "p999_ms": 18856.449,
+            "max_ms": 18856.449,
+            "cliff_buckets": {
+              ">12.5s (30s_rpc_or_stall)": 1
+            }
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 8.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 52.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 13.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 118.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive2,node=StringValue(\"172.27.64.6\")}": 13.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,node=StringValue(\"172.27.64.6\")}": 13.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": -9.375,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": 7.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=ping,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3}": 1.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=ping,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3}": 1.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": 7.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": -1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": 24.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": -18.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CompleteMultipartUpload,outcome=2xx}": 22.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": 24.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": -13.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": 7.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": 52.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": 8.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": 7.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:33855}": 2960.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:34765}": 2944.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:37661}": 2944.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:39177}": 2960.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 443.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 415.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 411.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 617.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 27609.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 27506.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 21220.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 27354.0
+          }
+        },
+        {
+          "concurrency": 192,
+          "duration_secs": 60.08,
+          "total_requests": 628,
+          "qps": 10.5,
+          "first_attempts": {
+            "operations": {
+              "CompleteMultipartUpload": {
+                "success": 104,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "CreateMultipartUpload": {
+                "success": 124,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 6,
+                "expected_not_found": 0,
+                "transport": 59,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 3
+                }
+              },
+              "UploadPart": {
+                "success": 284,
+                "expected_not_found": 0,
+                "transport": 9,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "UploadPartCopy": {
+                "success": 28,
+                "expected_not_found": 0,
+                "transport": 11,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 546,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 3,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 79,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.004777,
+          "causes_breakdown": {
+            "namespace_lock_timeout": 3
+          },
+          "s3_codes_breakdown": {
+            "ServiceUnavailable": 3
+          },
+          "operations_503_breakdown": {
+            "PutObject": 3
+          },
+          "endpoint_503_skew": {
+            "http://127.0.0.1:33855": 1,
+            "http://127.0.0.1:37661": 1,
+            "http://127.0.0.1:39177": 1
+          },
+          "ok_latency": {
+            "count": 546,
+            "avg_ms": 11230.077476190476,
+            "p50_ms": 6659.11,
+            "p95_ms": 31157.98,
+            "p99_ms": 34872.246,
+            "p999_ms": 34971.576,
+            "max_ms": 34991.457,
+            "cliff_buckets": {
+              "150-450ms (~250ms_large_put_gate)": 1,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 56,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 138,
+              "450-2500ms (backoff_wait)": 67,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 135,
+              ">12.5s (30s_rpc_or_stall)": 149
+            }
+          },
+          "err_503_latency": {
+            "count": 3,
+            "avg_ms": 29943.69933333333,
+            "p50_ms": 30053.937,
+            "p95_ms": 31500.423,
+            "p99_ms": 31500.423,
+            "p999_ms": 31500.423,
+            "max_ms": 31500.423,
+            "cliff_buckets": {
+              ">12.5s (30s_rpc_or_stall)": 3
+            }
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 24.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 76.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 17.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 127.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive2,node=StringValue(\"172.27.64.6\")}": 17.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,node=StringValue(\"172.27.64.6\")}": 17.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 9.375,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": -7.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": -7.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:AbortMultipartUpload,outcome=2xx}": 5.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": -8.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": -24.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": 18.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CompleteMultipartUpload,outcome=2xx}": 25.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": 24.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 25.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": -7.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=cancelled}": 20.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": 74.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=cancelled}": 2.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": 5.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=cancelled}": 3.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": -7.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:33855}": 3964.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:34765}": 3980.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:37661}": 3968.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_all,server=127.0.0.1:39177}": 4016.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 601.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 624.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 626.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 838.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:33855}": 1.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:34765}": 2.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:37661}": 2.0,
+            "rustfs_system_network_internode_operation_stall_timeouts_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:33855}": 1.0,
+            "rustfs_system_network_internode_operation_stall_timeouts_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:34765}": 2.0,
+            "rustfs_system_network_internode_operation_stall_timeouts_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:37661}": 2.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 38185.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 37504.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 29472.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 37237.0
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "read-list-saturation",
+      "description": "Concurrent GetObject exceeding 128 disk read permits + concurrent ListObjectsV2 prefix storm stressing ListReadBudget and 5s walk_dir timeouts",
+      "first_503_concurrency_knee": null,
+      "max_zero_503_concurrency": 512,
+      "total_requests": 8299,
+      "total_503": 0,
+      "total_500": 0,
+      "steps": [
+        {
+          "concurrency": 64,
+          "duration_secs": 5.27,
+          "total_requests": 1504,
+          "qps": 285.3,
+          "first_attempts": {
+            "operations": {
+              "GetObject": {
+                "success": 1146,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "ListObjectsV2": {
+                "success": 358,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 1504,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 1504,
+            "avg_ms": 217.32697672872342,
+            "p50_ms": 177.905,
+            "p95_ms": 549.169,
+            "p99_ms": 813.12,
+            "p999_ms": 1017.682,
+            "max_ms": 1048.918,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 542,
+              "150-450ms (~250ms_large_put_gate)": 841,
+              "450-2500ms (backoff_wait)": 121
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 10.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 7.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 113.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": -9.375,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": -8.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": -8.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:AbortMultipartUpload,outcome=2xx}": -1.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 278.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": -24.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 90.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": 18.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CompleteMultipartUpload,outcome=2xx}": -1.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": -10.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 43.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": -8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=cancelled}": 9.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=cancelled}": -1.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": -6.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=cancelled}": 1.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": -8.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 24.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 24.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 24.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 24.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 11287.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 10671.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 6145.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 10726.0
+          }
+        },
+        {
+          "concurrency": 128,
+          "duration_secs": 5.6,
+          "total_requests": 1842,
+          "qps": 329.1,
+          "first_attempts": {
+            "operations": {
+              "GetObject": {
+                "success": 1546,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "ListObjectsV2": {
+                "success": 296,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 1842,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 1842,
+            "avg_ms": 361.578503257329,
+            "p50_ms": 257.353,
+            "p95_ms": 1225.879,
+            "p99_ms": 1809.5,
+            "p999_ms": 2032.971,
+            "max_ms": 2180.01,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 238,
+              "150-450ms (~250ms_large_put_gate)": 1315,
+              "450-2500ms (backoff_wait)": 289
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": -10.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": -7.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 15.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 98.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive2,node=StringValue(\"172.27.64.6\")}": 15.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,node=StringValue(\"172.27.64.6\")}": 15.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 7.813,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": 8.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": 8.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:AbortMultipartUpload,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": -1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 384.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": 24.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 84.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": -18.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CompleteMultipartUpload,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": 10.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": -22.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=cancelled}": -9.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": -8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=cancelled}": 1.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": 6.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=cancelled}": -1.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": 8.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 132.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 24.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 132.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 348.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 11610.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 10600.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 6743.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 11265.0
+          }
+        },
+        {
+          "concurrency": 256,
+          "duration_secs": 6.12,
+          "total_requests": 2307,
+          "qps": 377.1,
+          "first_attempts": {
+            "operations": {
+              "GetObject": {
+                "success": 2057,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "ListObjectsV2": {
+                "success": 250,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 2307,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 2307,
+            "avg_ms": 594.5979783268314,
+            "p50_ms": 398.863,
+            "p95_ms": 2511.509,
+            "p99_ms": 3477.757,
+            "p999_ms": 3817.221,
+            "max_ms": 3983.248,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 20,
+              "150-450ms (~250ms_large_put_gate)": 1396,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 118,
+              "450-2500ms (backoff_wait)": 773
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 10.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 7.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive0,node=StringValue(\"172.27.64.6\")}": 4.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive1,node=StringValue(\"172.27.64.6\")}": 4.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive2,node=StringValue(\"172.27.64.6\")}": 4.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3,node=StringValue(\"172.27.64.6\")}": 26.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive0,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive1,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive2,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive0,node=StringValue(\"172.27.64.6\")}": 11.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive1,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive2,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive3,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 23.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 24.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive2,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 25.0,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": -8.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": -8.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:AbortMultipartUpload,outcome=2xx}": -1.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 525.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": -24.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 44.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": 18.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CompleteMultipartUpload,outcome=2xx}": -1.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": -10.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 22.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": -8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=cancelled}": 9.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=cancelled}": -1.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": -6.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=cancelled}": 1.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": -8.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 264.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 263.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 196.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 196.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 15284.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 16369.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 8791.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 15242.0
+          }
+        },
+        {
+          "concurrency": 512,
+          "duration_secs": 6.95,
+          "total_requests": 2646,
+          "qps": 380.7,
+          "first_attempts": {
+            "operations": {
+              "GetObject": {
+                "success": 2364,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "ListObjectsV2": {
+                "success": 282,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 2646,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 2646,
+            "avg_ms": 1093.185591458806,
+            "p50_ms": 718.545,
+            "p95_ms": 4755.467,
+            "p99_ms": 5992.567,
+            "p999_ms": 6266.706,
+            "max_ms": 6359.589,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 2,
+              "150-450ms (~250ms_large_put_gate)": 449,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 85,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 155,
+              "450-2500ms (backoff_wait)": 1955
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive0,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive1,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive2,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3,node=StringValue(\"172.27.64.6\")}": 1.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive0,node=StringValue(\"172.27.64.6\")}": 63.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 98.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 99.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 43.75,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 585.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 77.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 142.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 118.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 120.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 117.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 17208.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 16948.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 10022.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 17165.0
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "mixed-release-gate",
+      "description": "Realistic pre-release ramp (45% GET, 30% Small PUT, 10% Multipart/Large PUT, 10% LIST, 5% BatchDelete) finding the exact 503 concurrency knee",
+      "first_503_concurrency_knee": 256,
+      "max_zero_503_concurrency": 128,
+      "total_requests": 2384,
+      "total_503": 41,
+      "total_500": 0,
+      "steps": [
+        {
+          "concurrency": 64,
+          "duration_secs": 7.55,
+          "total_requests": 564,
+          "qps": 74.7,
+          "first_attempts": {
+            "operations": {
+              "DeleteObjects": {
+                "success": 16,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "GetObject": {
+                "success": 369,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "ListObjectsV2": {
+                "success": 41,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 138,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 564,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 564,
+            "avg_ms": 656.8109007092198,
+            "p50_ms": 440.834,
+            "p95_ms": 2087.876,
+            "p99_ms": 3266.985,
+            "p999_ms": 4047.809,
+            "max_ms": 4644.111,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 31,
+              "150-450ms (~250ms_large_put_gate)": 260,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 18,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 1,
+              "450-2500ms (backoff_wait)": 254
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 8.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": -5.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive0,node=StringValue(\"172.27.64.6\")}": 65.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 45.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 55.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": -93.75,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=put_object_commit,reason=timeout,resource_class=object_namespace}": -8.0,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=recover_delete,reason=timeout,resource_class=object_namespace}": -1.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,subcause=namespace_lock_timeout}": -1.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": -8.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:AbortMultipartUpload,outcome=2xx}": 2.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 6.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=5xx}": -1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 92.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": -13.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": 3.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=4xx}": -2.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": -6.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObjects,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 59.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": -8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=cancelled}": 7.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": -6.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=cancelled}": 1.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": 4.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=cancelled}": -1.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,reason=timeout,resource_class=object_namespace}": -1.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=object_namespace}": -8.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 248.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 199.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 270.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 256.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 11137.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 14404.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 8417.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 10244.0
+          }
+        },
+        {
+          "concurrency": 128,
+          "duration_secs": 8.51,
+          "total_requests": 653,
+          "qps": 76.8,
+          "first_attempts": {
+            "operations": {
+              "DeleteObjects": {
+                "success": 14,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "GetObject": {
+                "success": 472,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "ListObjectsV2": {
+                "success": 43,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 124,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 653,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 0,
+          "embedded_200_503_count": 0,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.0,
+          "causes_breakdown": {},
+          "s3_codes_breakdown": {},
+          "operations_503_breakdown": {},
+          "endpoint_503_skew": {},
+          "ok_latency": {
+            "count": 653,
+            "avg_ms": 1251.0530597243492,
+            "p50_ms": 641.146,
+            "p95_ms": 4007.936,
+            "p99_ms": 7360.506,
+            "p999_ms": 8337.442,
+            "max_ms": 8340.165,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 7,
+              "150-450ms (~250ms_large_put_gate)": 168,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 95,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 16,
+              "450-2500ms (backoff_wait)": 356,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 11
+            }
+          },
+          "err_503_latency": {
+            "count": 0,
+            "avg_ms": 0.0,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "p99_ms": 0.0,
+            "p999_ms": 0.0,
+            "max_ms": 0.0,
+            "cliff_buckets": {}
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 6.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive0,node=StringValue(\"172.27.64.6\")}": 62.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 79.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 33.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive2,node=StringValue(\"172.27.64.6\")}": 3.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,node=StringValue(\"172.27.64.6\")}": 3.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 20.313,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 115.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 13.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObjects,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 34.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 245.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 190.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 289.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 311.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 10941.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 11412.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 7680.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 11005.0
+          }
+        },
+        {
+          "concurrency": 256,
+          "duration_secs": 12.61,
+          "total_requests": 509,
+          "qps": 40.4,
+          "first_attempts": {
+            "operations": {
+              "DeleteObjects": {
+                "success": 12,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "service_unavailable_5s_timeout_cliff": 1,
+                  "service_unavailable_unattributed": 1
+                }
+              },
+              "GetObject": {
+                "success": 336,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "ListObjectsV2": {
+                "success": 37,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 122,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 507,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 2,
+          "embedded_200_503_count": 2,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.003929,
+          "causes_breakdown": {
+            "service_unavailable_5s_timeout_cliff": 1,
+            "service_unavailable_unattributed": 1
+          },
+          "s3_codes_breakdown": {
+            "ServiceUnavailable": 2
+          },
+          "operations_503_breakdown": {
+            "DeleteObjects": 2
+          },
+          "endpoint_503_skew": {
+            "http://127.0.0.1:37661": 1,
+            "http://127.0.0.1:39177": 1
+          },
+          "ok_latency": {
+            "count": 507,
+            "avg_ms": 3739.4633668639053,
+            "p50_ms": 2637.026,
+            "p95_ms": 12329.814,
+            "p99_ms": 12517.244,
+            "p999_ms": 12557.813,
+            "max_ms": 12577.764,
+            "cliff_buckets": {
+              "150-450ms (~250ms_large_put_gate)": 17,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 103,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 81,
+              "450-2500ms (backoff_wait)": 223,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 75,
+              ">12.5s (30s_rpc_or_stall)": 8
+            }
+          },
+          "err_503_latency": {
+            "count": 2,
+            "avg_ms": 6820.1945,
+            "p50_ms": 7387.034,
+            "p95_ms": 7387.034,
+            "p99_ms": 7387.034,
+            "p999_ms": 7387.034,
+            "max_ms": 7387.034,
+            "cliff_buckets": {
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 1,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 1
+            }
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 10.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive0,node=StringValue(\"172.27.64.6\")}": 34.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive1,node=StringValue(\"172.27.64.6\")}": 3.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive2,node=StringValue(\"172.27.64.6\")}": 3.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive3,node=StringValue(\"172.27.64.6\")}": 3.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 75.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 25.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3}": 1.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=ping,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3}": 1.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=ping,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3}": 1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 83.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 7.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObjects,outcome=2xx}": 4.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 34.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 305.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 326.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 386.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 297.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": 10405.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": 10078.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": 7310.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": 10977.0
+          }
+        },
+        {
+          "concurrency": 512,
+          "duration_secs": 27.42,
+          "total_requests": 658,
+          "qps": 24.0,
+          "first_attempts": {
+            "operations": {
+              "DeleteObjects": {
+                "success": 21,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "service_unavailable_unattributed": 4
+                }
+              },
+              "GetObject": {
+                "success": 350,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "storage_read_quorum": 24,
+                  "storage_timeout": 1
+                }
+              },
+              "ListObjectsV2": {
+                "success": 52,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 196,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "namespace_lock_timeout": 10
+                }
+              }
+            },
+            "restart_target": {},
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 0,
+            "post_ready_successes": 0,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 0,
+            "recovery_verified": null
+          },
+          "ok_2xx_count": 619,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 39,
+          "embedded_200_503_count": 4,
+          "transport_error_count": 0,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.059271,
+          "causes_breakdown": {
+            "namespace_lock_timeout": 10,
+            "service_unavailable_unattributed": 4,
+            "storage_read_quorum": 24,
+            "storage_timeout": 1
+          },
+          "s3_codes_breakdown": {
+            "ServiceUnavailable": 15,
+            "SlowDownRead": 24
+          },
+          "operations_503_breakdown": {
+            "DeleteObjects": 4,
+            "GetObject": 25,
+            "PutObject": 10
+          },
+          "endpoint_503_skew": {
+            "http://127.0.0.1:33855": 19,
+            "http://127.0.0.1:37661": 18,
+            "http://127.0.0.1:39177": 2
+          },
+          "ok_latency": {
+            "count": 619,
+            "avg_ms": 10371.341483037157,
+            "p50_ms": 6121.437,
+            "p95_ms": 25925.505,
+            "p99_ms": 26177.446,
+            "p999_ms": 26260.531,
+            "max_ms": 27360.136,
+            "cliff_buckets": {
+              "150-450ms (~250ms_large_put_gate)": 1,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 99,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 171,
+              "450-2500ms (backoff_wait)": 57,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 82,
+              ">12.5s (30s_rpc_or_stall)": 209
+            }
+          },
+          "err_503_latency": {
+            "count": 39,
+            "avg_ms": 7481.450153846154,
+            "p50_ms": 7006.017,
+            "p95_ms": 13593.1,
+            "p99_ms": 14377.142,
+            "p999_ms": 14377.142,
+            "max_ms": 14377.142,
+            "cliff_buckets": {
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 18,
+              "6.5-12.5s (~10s_multipart_or_disk_cliff)": 18,
+              ">12.5s (30s_rpc_or_stall)": 3
+            }
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 15.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": 15.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 70.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive2,node=StringValue(\"172.27.64.6\")}": 15.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,node=StringValue(\"172.27.64.6\")}": 15.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": 4.688,
+            "rustfs_remote_lock_request_suppressed_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3,reason=breaker_open}": 33.0,
+            "rustfs_remote_lock_request_suppressed_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,reason=breaker_open}": 42.0,
+            "rustfs_remote_lock_request_suppressed_total{node=StringValue(\"172.27.64.6\"),op=lock_batch,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3,reason=breaker_open}": 4.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3}": 24.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3}": 84.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive3}": 41.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3}": 71.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=ping,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3}": 2.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=ping,peer=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive3}": 2.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=ping,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3}": 2.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release,peer=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3}": 24.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3}": 60.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release,peer=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive3}": 90.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3}": 61.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release_batch,peer=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3}": 32.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release_batch,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3}": 24.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release_batch,peer=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive3}": 32.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,subcause=storage_timeout}": 1.0,
+            "rustfs_s3_503_responses_total{code=SlowDownRead,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,subcause=storage_read_quorum}": 8.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 102.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=5xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 10.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObjects,outcome=2xx}": 6.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 46.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObjects,reason=timeout,resource_class=system_metadata}": 2.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=bucket_namespace}": 2.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,reason=timeout,resource_class=system_metadata}": 8.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 521.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 542.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 602.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": 717.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:33855}": 2.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:34765}": 24.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:37661}": 9.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:39177}": 21.0,
+            "rustfs_system_network_internode_operation_stall_timeouts_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:33855}": 2.0,
+            "rustfs_system_network_internode_operation_stall_timeouts_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:34765}": 24.0,
+            "rustfs_system_network_internode_operation_stall_timeouts_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:37661}": 9.0,
+            "rustfs_system_network_internode_operation_stall_timeouts_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:39177}": 21.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": -13193.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": -12661.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": -6718.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": -13878.0
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "readiness-recovery",
+      "description": "Rolling single-node restart under continuous write/read traffic probing /minio/health/cluster vs zero-gap PutObject for false-readiness 503 windows",
+      "first_503_concurrency_knee": 64,
+      "max_zero_503_concurrency": null,
+      "total_requests": 1358,
+      "total_503": 163,
+      "total_500": 0,
+      "steps": [
+        {
+          "concurrency": 64,
+          "duration_secs": 14.9,
+          "total_requests": 1358,
+          "qps": 91.1,
+          "first_attempts": {
+            "operations": {
+              "DeleteObjects": {
+                "success": 35,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "service_unavailable_5s_timeout_cliff": 1
+                }
+              },
+              "GetObject": {
+                "success": 653,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "ListObjectsV2": {
+                "success": 40,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              },
+              "PutObject": {
+                "success": 290,
+                "expected_not_found": 0,
+                "transport": 0,
+                "unexpected_response": 0,
+                "service_unavailable": {}
+              }
+            },
+            "restart_target": {
+              "DeleteObjects": {
+                "success": 6,
+                "expected_not_found": 0,
+                "transport": 1,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "readiness_pending": 7
+                }
+              },
+              "GetObject": {
+                "success": 40,
+                "expected_not_found": 0,
+                "transport": 47,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "readiness_pending": 123
+                }
+              },
+              "ListObjectsV2": {
+                "success": 8,
+                "expected_not_found": 0,
+                "transport": 6,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "readiness_pending": 2
+                }
+              },
+              "PutObject": {
+                "success": 58,
+                "expected_not_found": 0,
+                "transport": 11,
+                "unexpected_response": 0,
+                "service_unavailable": {
+                  "readiness_pending": 30
+                }
+              }
+            },
+            "missing_subcause_headers": 0,
+            "post_ready_probes": 1,
+            "post_ready_successes": 1,
+            "post_ready_unexpected": 0,
+            "cluster_only_probes": 9,
+            "recovery_verified": true
+          },
+          "ok_2xx_count": 1130,
+          "http_4xx_count": 0,
+          "http_500_count": 0,
+          "http_503_count": 163,
+          "embedded_200_503_count": 1,
+          "transport_error_count": 65,
+          "connection_close_on_503_count": 0,
+          "false_readiness_503_count": 0,
+          "sdk_shadow_masked_503_count": 0,
+          "error_503_rate": 0.120029,
+          "causes_breakdown": {
+            "readiness_pending": 162,
+            "service_unavailable_5s_timeout_cliff": 1
+          },
+          "s3_codes_breakdown": {
+            "PlainHttp503": 162,
+            "ServiceUnavailable": 1
+          },
+          "operations_503_breakdown": {
+            "DeleteObjects": 8,
+            "GetObject": 123,
+            "ListObjectsV2": 2,
+            "PutObject": 30
+          },
+          "endpoint_503_skew": {
+            "http://127.0.0.1:34765": 1,
+            "http://127.0.0.1:39177": 162
+          },
+          "ok_latency": {
+            "count": 1130,
+            "avg_ms": 686.06963539823,
+            "p50_ms": 293.203,
+            "p95_ms": 2536.357,
+            "p99_ms": 3941.271,
+            "p999_ms": 4522.088,
+            "max_ms": 4763.926,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 244,
+              "150-450ms (~250ms_large_put_gate)": 400,
+              "2.5-4.2s (~3s_peer_rpc_timeout)": 57,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 3,
+              "450-2500ms (backoff_wait)": 387,
+              "<10ms (immediate_reject)": 39
+            }
+          },
+          "err_503_latency": {
+            "count": 163,
+            "avg_ms": 42.54798773006135,
+            "p50_ms": 3.127,
+            "p95_ms": 17.387,
+            "p99_ms": 25.34,
+            "p999_ms": 6083.63,
+            "max_ms": 6083.63,
+            "cliff_buckets": {
+              "10-150ms (fast_reject)": 25,
+              "4.2-6.5s (~5s_lock_drive_permit_cliff)": 1,
+              "<10ms (immediate_reject)": 137
+            }
+          },
+          "otlp_metric_deltas": {
+            "rustfs.put_object.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": 1.0,
+            "rustfs.upload_part.foreground_admission.total{node=StringValue(\"172.27.64.6\"),result=admitted}": -12.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive0,node=StringValue(\"172.27.64.6\")}": 5.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive1,node=StringValue(\"172.27.64.6\")}": 5.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive2,node=StringValue(\"172.27.64.6\")}": 5.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3,node=StringValue(\"172.27.64.6\")}": 27.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive0,node=StringValue(\"172.27.64.6\")}": 47.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive2,node=StringValue(\"172.27.64.6\")}": 36.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:37661/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node3/drive0,node=StringValue(\"172.27.64.6\")}": 32.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive0,node=StringValue(\"172.27.64.6\")}": -377.0,
+            "rustfs_disk_io_admission_total{class=background,disk=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive1,node=StringValue(\"172.27.64.6\")}": 21.0,
+            "rustfs_io_queue_utilization_percent{node=StringValue(\"172.27.64.6\")}": -73.438,
+            "rustfs_object_lock_acquire_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=recover_delete,reason=timeout,resource_class=object_namespace}": -1.0,
+            "rustfs_remote_lock_channel_evictions_total{node=StringValue(\"172.27.64.6\"),peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,trigger=transport}": 1.0,
+            "rustfs_remote_lock_request_suppressed_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3,reason=breaker_open}": -13.0,
+            "rustfs_remote_lock_request_suppressed_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,reason=breaker_open}": 110.0,
+            "rustfs_remote_lock_request_suppressed_total{node=StringValue(\"172.27.64.6\"),op=lock_batch,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3,reason=breaker_open}": 6.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3}": 51.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3}": 80.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=lock,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3}": 55.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release,peer=http://127.0.0.1:33855/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node0/drive3}": 200.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release,peer=http://127.0.0.1:34765/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node1/drive3}": 53.0,
+            "rustfs_remote_lock_rpc_timeouts_total{node=StringValue(\"172.27.64.6\"),op=release,peer=http://127.0.0.1:39177/mnt/disk4/spawn-tmp/rustfs-stress-cluster-02ojOj/node2/drive3}": 50.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,subcause=namespace_lock_timeout}": -1.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,subcause=namespace_lock_timeout}": 8.0,
+            "rustfs_s3_503_responses_total{code=ServiceUnavailable,node=StringValue(\"172.27.64.6\"),op=unknown,subcause=readiness_pending}": 162.0,
+            "rustfs_s3_503_responses_total{code=SlowDownRead,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,subcause=storage_read_quorum}": -8.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:AbortMultipartUpload,outcome=2xx}": 3.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=2xx}": 5.0,
+            "rustfs_s3_http_requests_total{method=DELETE,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,outcome=5xx}": -1.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=2xx}": 170.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=4xx}": 11.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:GetObject,outcome=5xx}": -9.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=s3:ListObjectsV2,outcome=2xx}": 40.0,
+            "rustfs_s3_http_requests_total{method=GET,node=StringValue(\"172.27.64.6\"),op=unknown,outcome=5xx}": 125.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=2xx}": -15.0,
+            "rustfs_s3_http_requests_total{method=HEAD,node=StringValue(\"172.27.64.6\"),op=s3:HeadObject,outcome=4xx}": -2.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CompleteMultipartUpload,outcome=2xx}": 1.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:CreateMultipartUpload,outcome=2xx}": 4.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObjects,outcome=2xx}": 21.0,
+            "rustfs_s3_http_requests_total{method=POST,node=StringValue(\"172.27.64.6\"),op=unknown,outcome=5xx}": 7.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=2xx}": 96.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=5xx}": 8.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:PutObject,outcome=cancelled}": -2.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=2xx}": -14.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPart,outcome=cancelled}": 2.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=2xx}": 10.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=s3:UploadPartCopy,outcome=cancelled}": -2.0,
+            "rustfs_s3_http_requests_total{method=PUT,node=StringValue(\"172.27.64.6\"),op=unknown,outcome=5xx}": 30.0,
+            "rustfs_s3_lock_failures_total{mode=unknown,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObject,reason=timeout,resource_class=object_namespace}": -1.0,
+            "rustfs_s3_lock_failures_total{mode=write,node=StringValue(\"172.27.64.6\"),op=s3:DeleteObjects,reason=quorum,resource_class=object_namespace}": 1.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:33855}": 1049.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:34765}": 1062.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:37661}": 1006.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=grpc,node=StringValue(\"172.27.64.6\"),operation=grpc_read_version,server=127.0.0.1:39177}": -6037.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=ns_scanner,server=127.0.0.1:33855}": 1.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=put_file_stream,server=127.0.0.1:34765}": 4.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=put_file_stream,server=127.0.0.1:37661}": 4.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:33855}": 4.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:34765}": 4.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:37661}": 4.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=read_file_stream,server=127.0.0.1:39177}": -16.0,
+            "rustfs_system_network_internode_operation_errors_total{backend=tcp-http,node=StringValue(\"172.27.64.6\"),operation=walk_dir,server=127.0.0.1:37661}": 5.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:33855}": -28487.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:34765}": -30628.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:37661}": -20739.0,
+            "rustfs_system_network_internode_replay_cache_entries{node=StringValue(\"172.27.64.6\"),server=127.0.0.1:39177}": -323811.0
+          }
+        }
+      ]
+    }
+  ],
+  "admin_spike_snapshots_captured": 24
+}

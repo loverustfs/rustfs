@@ -1,0 +1,40 @@
+[rustfs-stress] Embedded OTLP receiver listening on http://0.0.0.0:4318/v1/metrics
+[rustfs-stress] Target endpoints: http://172.27.64.2:9000, http://172.27.64.3:9000, http://172.27.64.4:9000, http://172.27.64.5:9000
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=1244 qps=237.2 503=0 (0.00%) p99_ok=564.1ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=1350 qps=224.5 503=0 (0.00%) p99_ok=1282.0ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=1948 qps=296.6 503=0 (0.00%) p99_ok=2659.4ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=2088 qps=283.2 503=0 (0.00%) p99_ok=5479.9ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=120 qps=17.7 503=28 (23.33%) p99_ok=4914.0ms causes={"namespace_lock_timeout": 28}
+[rustfs-stress] hot-key-contention c=64 -> reqs=150 qps=21.8 503=56 (37.33%) p99_ok=4983.5ms causes={"namespace_lock_timeout": 56}
+[rustfs-stress] hot-key-contention c=128 -> reqs=308 qps=45.9 503=105 (34.09%) p99_ok=4033.1ms causes={"namespace_lock_timeout": 105}
+[rustfs-stress] hot-key-contention c=256 -> reqs=610 qps=84.7 503=236 (38.69%) p99_ok=4869.3ms causes={"namespace_lock_timeout": 236}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=177 qps=22.9 503=0 (0.00%) p99_ok=2054.1ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=269 qps=26.0 503=7 (2.60%) p99_ok=5717.8ms causes={"storage_write_quorum": 7}
+[rustfs-stress] multipart-blitz c=128 -> reqs=305 qps=21.3 503=77 (25.25%) p99_ok=8546.6ms causes={"storage_write_quorum": 77}
+[rustfs-stress] multipart-blitz c=192 -> reqs=378 qps=29.2 503=152 (40.21%) p99_ok=9817.2ms causes={"storage_write_quorum": 152}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=2711 qps=521.9 503=0 (0.00%) p99_ok=806.8ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=4648 qps=855.7 503=0 (0.00%) p99_ok=688.0ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=6773 qps=1191.0 503=0 (0.00%) p99_ok=1600.1ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=8449 qps=1390.5 503=0 (0.00%) p99_ok=2457.0ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=1164 qps=214.4 503=0 (0.00%) p99_ok=1392.7ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=1852 qps=313.2 503=0 (0.00%) p99_ok=2549.2ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=3183 qps=441.7 503=2 (0.06%) p99_ok=5109.9ms causes={"storage_read_quorum": 2}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=1276 qps=166.0 503=218 (17.08%) p99_ok=7602.0ms causes={"service_unavailable_5s_timeout_cliff": 1, "storage_read_quorum": 152, "storage_write_quorum": 65}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=39003 total_503=881 (2.259%) gate=FAIL -> artifacts in /evidence/external-4x4/baseline-19ee3e430-r2
+  [GATE VIOLATION] HTTP 5xx responses other than 503 (35) exceeded max_http_500_count (0)
+  [GATE VIOLATION] hot-key-contention c=32: 28/120 first-attempt failures (limit 25.000%), including 14 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=64: 56/150 first-attempt failures (limit 25.000%), including 23 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=128: 105/308 first-attempt failures (limit 25.000%), including 39 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] multipart-blitz c=64: 7/269 first-attempt failures (limit 0.200%), including 0 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] multipart-blitz c=128: 89/305 first-attempt failures (limit 0.200%), including 12 failures subject to the ordinary budget (limit 0.200%)

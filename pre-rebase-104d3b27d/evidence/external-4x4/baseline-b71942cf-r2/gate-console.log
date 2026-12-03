@@ -1,0 +1,38 @@
+[stress-503-gate] Executing: /mnt/work/auto-testing/tools/rustfs-stress/target/release/rustfs-stress gate --cluster-mode external --out-dir /mnt/work/evidence/external-4x4/baseline-b71942cf-r2 --config /mnt/work/auto-testing/configs/stress_503_gate.toml --endpoints http://172.27.64.2:9000,http://172.27.64.3:9000,http://172.27.64.4:9000,http://172.27.64.5:9000 --scenarios small-put-storm,hot-key-contention,multipart-blitz,read-list-saturation,mixed-release-gate --access-key rustfsadmin --secret-key rustfsadmin --otlp-bind-port 4318
+[rustfs-stress] Embedded OTLP receiver listening on http://0.0.0.0:4318/v1/metrics
+[rustfs-stress] Target endpoints: http://172.27.64.2:9000, http://172.27.64.3:9000, http://172.27.64.4:9000, http://172.27.64.5:9000
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=2358 qps=462.2 503=0 (0.00%) p99_ok=324.7ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=2471 qps=470.6 503=0 (0.00%) p99_ok=582.9ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=2861 qps=527.1 503=0 (0.00%) p99_ok=1168.4ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=3343 qps=583.7 503=0 (0.00%) p99_ok=1969.1ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=112 qps=12.8 503=27 (24.11%) p99_ok=3890.1ms causes={"namespace_lock_timeout": 27}
+[rustfs-stress] hot-key-contention c=64 -> reqs=149 qps=19.2 503=51 (34.23%) p99_ok=4357.9ms causes={"namespace_lock_timeout": 51}
+[rustfs-stress] hot-key-contention c=128 -> reqs=349 qps=54.2 503=105 (30.09%) p99_ok=3894.4ms causes={"namespace_lock_timeout": 105}
+[rustfs-stress] hot-key-contention c=256 -> reqs=486 qps=69.4 503=227 (46.71%) p99_ok=4971.9ms causes={"namespace_lock_timeout": 227}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=388 qps=57.3 503=0 (0.00%) p99_ok=2013.7ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=502 qps=65.0 503=0 (0.00%) p99_ok=4116.6ms causes={}
+[rustfs-stress] multipart-blitz c=128 -> reqs=607 qps=60.5 503=0 (0.00%) p99_ok=9440.5ms causes={}
+[rustfs-stress] multipart-blitz c=192 -> reqs=688 qps=52.0 503=0 (0.00%) p99_ok=13189.8ms causes={}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=4400 qps=859.6 503=0 (0.00%) p99_ok=315.5ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=5316 qps=1009.1 503=0 (0.00%) p99_ok=727.3ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=7575 qps=1358.8 503=0 (0.00%) p99_ok=1632.4ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=9745 qps=1692.9 503=0 (0.00%) p99_ok=2563.2ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=1545 qps=281.2 503=0 (0.00%) p99_ok=1208.5ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=1781 qps=304.6 503=0 (0.00%) p99_ok=1983.6ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=2236 qps=326.0 503=0 (0.00%) p99_ok=3474.7ms causes={}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=2914 qps=379.7 503=0 (0.00%) p99_ok=7274.9ms causes={}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=49826 total_503=410 (0.823%) gate=FAIL -> artifacts in /mnt/work/evidence/external-4x4/baseline-b71942cf-r2
+  [GATE VIOLATION] hot-key-contention c=32: 27/112 first-attempt failures (limit 25.000%), including 13 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=64: 51/149 first-attempt failures (limit 25.000%), including 20 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=128: 105/349 first-attempt failures (limit 25.000%), including 32 failures subject to the ordinary budget (limit 0.200%)

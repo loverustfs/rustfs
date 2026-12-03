@@ -1,0 +1,66 @@
+[
+  {
+    "rank": 1,
+    "canonical_cause": "readiness_pending",
+    "count": 212,
+    "share_percent": 59.05,
+    "affected_scenarios": [
+      "readiness-recovery@c=64"
+    ],
+    "dominant_cliff_bucket": "<10ms (immediate_reject)",
+    "server_code_location_hint": "rustfs/src/server/readiness.rs & rustfs/src/server/health.rs",
+    "recommended_remediation": "Route client load via /health/ready or /minio/health/cluster so restarting nodes are drained until FullReady"
+  },
+  {
+    "rank": 2,
+    "canonical_cause": "namespace_lock_timeout",
+    "count": 76,
+    "share_percent": 21.17,
+    "affected_scenarios": [
+      "hot-key-contention@c=128",
+      "hot-key-contention@c=256",
+      "multipart-blitz@c=128",
+      "multipart-blitz@c=192"
+    ],
+    "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+    "server_code_location_hint": "crates/lock/src/distributed_lock.rs & crates/lock/src/fast_lock/state.rs (RUSTFS_OBJECT_LOCK_ACQUIRE_TIMEOUT=5s)",
+    "recommended_remediation": "Enable internode channel isolation so bulk I/O cannot stall Lock/UnLock RPCs; mitigate writer-preference reader starvation on hot keys"
+  },
+  {
+    "rank": 3,
+    "canonical_cause": "storage_read_quorum",
+    "count": 64,
+    "share_percent": 17.83,
+    "affected_scenarios": [
+      "mixed-release-gate@c=512"
+    ],
+    "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+    "server_code_location_hint": "rustfs/src/storage/sse.rs (SlowDownRead) & crates/ecstore/src/runtime/instance.rs (ListReadBudget=64, 5s walk_dir timeout)",
+    "recommended_remediation": "Isolate internode bulk ReadAll/BatchReadVersion channels and prevent ListReadBudget starvation of metadata quorum reads"
+  },
+  {
+    "rank": 4,
+    "canonical_cause": "service_unavailable_unattributed",
+    "count": 5,
+    "share_percent": 1.39,
+    "affected_scenarios": [
+      "mixed-release-gate@c=512"
+    ],
+    "dominant_cliff_bucket": ">12.5s (30s_rpc_or_stall)",
+    "server_code_location_hint": "rustfs/src/error.rs & rustfs/src/server/gateway_handlers/error.rs",
+    "recommended_remediation": "Inspect x-rustfs-503-subcause header, OTLP metric deltas, and /rustfs/admin/v3/top/locks snapshot in artifacts"
+  },
+  {
+    "rank": 5,
+    "canonical_cause": "service_unavailable_5s_timeout_cliff",
+    "count": 2,
+    "share_percent": 0.56,
+    "affected_scenarios": [
+      "mixed-release-gate@c=256",
+      "readiness-recovery@c=64"
+    ],
+    "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+    "server_code_location_hint": "rustfs/src/error.rs & rustfs/src/server/gateway_handlers/error.rs",
+    "recommended_remediation": "Inspect x-rustfs-503-subcause header, OTLP metric deltas, and /rustfs/admin/v3/top/locks snapshot in artifacts"
+  }
+]

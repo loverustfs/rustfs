@@ -1,0 +1,36 @@
+[stress-503-gate] Executing: /mnt/work/auto-testing/tools/rustfs-stress/target/release/rustfs-stress gate --cluster-mode external --out-dir /mnt/work/evidence/external-4x4/candidate-b2c7865f8-r1 --config /mnt/work/auto-testing/configs/stress_503_gate.toml --endpoints http://172.27.64.2:9000,http://172.27.64.3:9000,http://172.27.64.4:9000,http://172.27.64.5:9000 --scenarios small-put-storm,hot-key-contention,multipart-blitz,read-list-saturation,mixed-release-gate --access-key rustfsadmin --secret-key rustfsadmin --otlp-bind-port 4318
+[rustfs-stress] Embedded OTLP receiver listening on http://0.0.0.0:4318/v1/metrics
+[rustfs-stress] Target endpoints: http://172.27.64.2:9000, http://172.27.64.3:9000, http://172.27.64.4:9000, http://172.27.64.5:9000
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=2351 qps=458.8 503=0 (0.00%) p99_ok=304.7ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=2440 qps=465.0 503=0 (0.00%) p99_ok=597.2ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=2845 qps=519.8 503=0 (0.00%) p99_ok=1246.3ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=3264 qps=562.8 503=0 (0.00%) p99_ok=1993.5ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=962 qps=179.8 503=0 (0.00%) p99_ok=1019.0ms causes={}
+[rustfs-stress] hot-key-contention c=64 -> reqs=469 qps=79.5 503=0 (0.00%) p99_ok=3893.2ms causes={}
+[rustfs-stress] hot-key-contention c=128 -> reqs=532 qps=66.8 503=30 (5.64%) p99_ok=4922.0ms causes={"namespace_lock_timeout": 30}
+[rustfs-stress] hot-key-contention c=256 -> reqs=860 qps=113.1 503=85 (9.88%) p99_ok=4920.2ms causes={"namespace_lock_timeout": 85}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=413 qps=61.9 503=0 (0.00%) p99_ok=2113.7ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=503 qps=64.4 503=0 (0.00%) p99_ok=4122.2ms causes={}
+[rustfs-stress] multipart-blitz c=128 -> reqs=602 qps=59.8 503=0 (0.00%) p99_ok=9039.5ms causes={}
+[rustfs-stress] multipart-blitz c=192 -> reqs=688 qps=52.5 503=0 (0.00%) p99_ok=13094.0ms causes={}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=4819 qps=937.4 503=0 (0.00%) p99_ok=446.5ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=5723 qps=1082.3 503=0 (0.00%) p99_ok=734.2ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=7788 qps=1410.9 503=0 (0.00%) p99_ok=1160.2ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=9494 qps=1661.6 503=0 (0.00%) p99_ok=2195.4ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=1597 qps=294.1 503=0 (0.00%) p99_ok=1185.6ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=1944 qps=334.2 503=0 (0.00%) p99_ok=1740.2ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=2436 qps=362.2 503=0 (0.00%) p99_ok=3199.4ms causes={}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=3019 qps=393.4 503=0 (0.00%) p99_ok=7094.2ms causes={}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=52749 total_503=115 (0.218%) gate=FAIL -> artifacts in /mnt/work/evidence/external-4x4/candidate-b2c7865f8-r1
+  [GATE VIOLATION] hot-key-contention c=128: 30/532 first-attempt failures (limit 25.000%), including 8 failures subject to the ordinary budget (limit 0.200%)

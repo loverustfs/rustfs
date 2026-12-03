@@ -1,0 +1,38 @@
+[stress-503-gate] Executing: /mnt/work/auto-testing/tools/rustfs-stress/target/release/rustfs-stress gate --cluster-mode external --out-dir /mnt/work/evidence/external-4x4/baseline-b71942cf-r1 --config /mnt/work/auto-testing/configs/stress_503_gate.toml --endpoints http://172.27.64.2:9000,http://172.27.64.3:9000,http://172.27.64.4:9000,http://172.27.64.5:9000 --scenarios small-put-storm,hot-key-contention,multipart-blitz,read-list-saturation,mixed-release-gate --access-key rustfsadmin --secret-key rustfsadmin --otlp-bind-port 4318
+[rustfs-stress] Embedded OTLP receiver listening on http://0.0.0.0:4318/v1/metrics
+[rustfs-stress] Target endpoints: http://172.27.64.2:9000, http://172.27.64.3:9000, http://172.27.64.4:9000, http://172.27.64.5:9000
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=2455 qps=478.3 503=0 (0.00%) p99_ok=271.7ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=2846 qps=547.6 503=0 (0.00%) p99_ok=573.7ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=3446 qps=636.5 503=0 (0.00%) p99_ok=995.0ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=4297 qps=748.9 503=0 (0.00%) p99_ok=2350.1ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=963 qps=181.8 503=4 (0.42%) p99_ok=1485.0ms causes={"storage_write_quorum": 4}
+[rustfs-stress] hot-key-contention c=64 -> reqs=289 qps=48.2 503=4 (1.38%) p99_ok=4520.5ms causes={"storage_write_quorum": 4}
+[rustfs-stress] hot-key-contention c=128 -> reqs=281 qps=33.8 503=49 (17.44%) p99_ok=5426.2ms causes={"namespace_lock_timeout": 41, "storage_write_quorum": 8}
+[rustfs-stress] hot-key-contention c=256 -> reqs=473 qps=41.2 503=128 (27.06%) p99_ok=8674.5ms causes={"namespace_lock_timeout": 114, "storage_write_quorum": 14}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=280 qps=35.3 503=0 (0.00%) p99_ok=4441.1ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=341 qps=41.9 503=0 (0.00%) p99_ok=6984.6ms causes={}
+[rustfs-stress] multipart-blitz c=128 -> reqs=512 qps=45.5 503=0 (0.00%) p99_ok=10824.7ms causes={}
+[rustfs-stress] multipart-blitz c=192 -> reqs=693 qps=46.2 503=0 (0.00%) p99_ok=13986.5ms causes={}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=5461 qps=1078.9 503=0 (0.00%) p99_ok=419.1ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=5474 qps=1048.7 503=0 (0.00%) p99_ok=1264.7ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=8350 qps=1564.8 503=0 (0.00%) p99_ok=962.7ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=9187 qps=1666.1 503=0 (0.00%) p99_ok=2582.0ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=1589 qps=283.4 503=0 (0.00%) p99_ok=1121.0ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=1910 qps=262.3 503=0 (0.00%) p99_ok=2833.7ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=2304 qps=278.5 503=3 (0.13%) p99_ok=3783.6ms causes={"service_unavailable_unattributed": 1, "storage_timeout": 2}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=2733 qps=295.0 503=0 (0.00%) p99_ok=6715.7ms causes={}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=53884 total_503=188 (0.349%) gate=FAIL -> artifacts in /mnt/work/evidence/external-4x4/baseline-b71942cf-r1
+  [GATE VIOLATION] hot-key-contention c=32: 4/963 first-attempt failures (limit 25.000%), including 4 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=64: 4/289 first-attempt failures (limit 25.000%), including 4 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=128: 49/281 first-attempt failures (limit 25.000%), including 44 failures subject to the ordinary budget (limit 0.200%)

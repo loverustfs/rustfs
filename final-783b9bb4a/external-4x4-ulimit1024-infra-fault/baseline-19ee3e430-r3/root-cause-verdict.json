@@ -1,0 +1,46 @@
+[
+  {
+    "rank": 1,
+    "canonical_cause": "namespace_lock_timeout",
+    "count": 393,
+    "share_percent": 52.4,
+    "affected_scenarios": [
+      "hot-key-contention@c=128",
+      "hot-key-contention@c=256",
+      "hot-key-contention@c=32",
+      "hot-key-contention@c=64"
+    ],
+    "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+    "server_code_location_hint": "crates/lock/src/distributed_lock.rs & crates/lock/src/fast_lock/state.rs (RUSTFS_OBJECT_LOCK_ACQUIRE_TIMEOUT=5s)",
+    "recommended_remediation": "Enable internode channel isolation so bulk I/O cannot stall Lock/UnLock RPCs; mitigate writer-preference reader starvation on hot keys"
+  },
+  {
+    "rank": 2,
+    "canonical_cause": "storage_write_quorum",
+    "count": 248,
+    "share_percent": 33.07,
+    "affected_scenarios": [
+      "mixed-release-gate@c=256",
+      "mixed-release-gate@c=512",
+      "multipart-blitz@c=128",
+      "multipart-blitz@c=192",
+      "multipart-blitz@c=64"
+    ],
+    "dominant_cliff_bucket": "450-2500ms (backoff_wait)",
+    "server_code_location_hint": "crates/protos/src/lib.rs (INTERNODE_CONTROL_RPC_CONCURRENCY_LIMIT=64, 2MiB H2 window) & crates/ecstore/src/disk/error_reduce.rs",
+    "recommended_remediation": "Enable RUSTFS_INTERNODE_CHANNEL_ISOLATION=true by default and enlarge internode HTTP/2 stream/connection windows (4MiB/16MiB)"
+  },
+  {
+    "rank": 3,
+    "canonical_cause": "storage_read_quorum",
+    "count": 109,
+    "share_percent": 14.53,
+    "affected_scenarios": [
+      "mixed-release-gate@c=256",
+      "mixed-release-gate@c=512"
+    ],
+    "dominant_cliff_bucket": "2.5-4.2s (~3s_peer_rpc_timeout)",
+    "server_code_location_hint": "rustfs/src/storage/sse.rs (SlowDownRead) & crates/ecstore/src/runtime/instance.rs (ListReadBudget=64, 5s walk_dir timeout)",
+    "recommended_remediation": "Isolate internode bulk ReadAll/BatchReadVersion channels and prevent ListReadBudget starvation of metadata quorum reads"
+  }
+]

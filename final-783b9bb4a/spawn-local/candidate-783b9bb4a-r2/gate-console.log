@@ -1,0 +1,40 @@
+[stress-503-gate] Executing: /var/lib/rustfs/data3/auto-testing/tools/rustfs-stress/target/release/rustfs-stress gate --cluster-mode spawn-local --out-dir /var/lib/rustfs/data3/final-spawn-local/candidate-783b9bb4a-r2 --config /var/lib/rustfs/data3/auto-testing/configs/stress_503_gate.toml --rustfs-bin /usr/local/bin/rustfs-783b9bb4a9199d9f89bfd43972de6b30954396f9
+[rustfs-stress] Embedded OTLP receiver listening on http://127.0.0.1:41171/v1/metrics
+[rustfs-stress] Spawning local 4x4 cluster from /usr/local/bin/rustfs-783b9bb4a9199d9f89bfd43972de6b30954396f9 ...
+[rustfs-stress] Target endpoints: http://127.0.0.1:34581, http://127.0.0.1:45077, http://127.0.0.1:37443, http://127.0.0.1:34163
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=745 qps=138.2 503=0 (0.00%) p99_ok=1051.7ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=846 qps=143.6 503=0 (0.00%) p99_ok=1935.1ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=956 qps=152.7 503=0 (0.00%) p99_ok=3313.0ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=1127 qps=149.1 503=0 (0.00%) p99_ok=7281.5ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=344 qps=57.2 503=0 (0.00%) p99_ok=2831.4ms causes={}
+[rustfs-stress] hot-key-contention c=64 -> reqs=566 qps=79.1 503=2 (0.35%) p99_ok=4861.3ms causes={"namespace_lock_timeout": 2}
+[rustfs-stress] hot-key-contention c=128 -> reqs=695 qps=80.4 503=20 (2.88%) p99_ok=5606.0ms causes={"namespace_lock_timeout": 20}
+[rustfs-stress] hot-key-contention c=256 -> reqs=801 qps=84.0 503=98 (12.23%) p99_ok=6551.1ms causes={"namespace_lock_timeout": 98}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=123 qps=9.9 503=0 (0.00%) p99_ok=8572.1ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=231 qps=11.0 503=0 (0.00%) p99_ok=14085.1ms causes={}
+[rustfs-stress] multipart-blitz c=128 -> reqs=456 qps=10.8 503=0 (0.00%) p99_ok=30531.7ms causes={}
+[rustfs-stress] multipart-blitz c=192 -> reqs=616 qps=10.1 503=1 (0.16%) p99_ok=34096.2ms causes={"namespace_lock_timeout": 1}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=1455 qps=278.1 503=0 (0.00%) p99_ok=681.6ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=1673 qps=291.4 503=0 (0.00%) p99_ok=1620.6ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=2132 qps=350.2 503=0 (0.00%) p99_ok=3660.0ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=2533 qps=357.5 503=0 (0.00%) p99_ok=6037.1ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=525 qps=78.7 503=0 (0.00%) p99_ok=3045.6ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=584 qps=67.7 503=1 (0.17%) p99_ok=7832.2ms causes={"service_unavailable_5s_timeout_cliff": 1}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=513 qps=43.7 503=2 (0.39%) p99_ok=11692.8ms causes={"service_unavailable_5s_timeout_cliff": 2}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=548 qps=20.9 503=169 (30.84%) p99_ok=26198.6ms causes={"namespace_lock_timeout": 4, "service_unavailable_unattributed": 1, "storage_read_quorum": 104, "storage_timeout": 60}
+
+[rustfs-stress] === Running Scenario `readiness-recovery` (steps=[64], step_dur=10s) ===
+[rustfs-stress] readiness-recovery c=64 -> reqs=1368 qps=91.8 503=210 (15.35%) p99_ok=3688.6ms causes={"readiness_pending": 209, "service_unavailable_5s_timeout_cliff": 1}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=18837 total_503=503 (2.670%) gate=FAIL -> artifacts in /var/lib/rustfs/data3/final-spawn-local/candidate-783b9bb4a-r2
+  [GATE VIOLATION] readiness-recovery c=64: missing verified restart and post-readiness write evidence

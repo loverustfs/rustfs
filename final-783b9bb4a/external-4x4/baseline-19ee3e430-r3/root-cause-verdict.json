@@ -1,0 +1,29 @@
+[
+  {
+    "rank": 1,
+    "canonical_cause": "namespace_lock_timeout",
+    "count": 454,
+    "share_percent": 99.56,
+    "affected_scenarios": [
+      "hot-key-contention@c=128",
+      "hot-key-contention@c=256",
+      "hot-key-contention@c=32",
+      "hot-key-contention@c=64"
+    ],
+    "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+    "server_code_location_hint": "crates/lock/src/distributed_lock.rs & crates/lock/src/fast_lock/state.rs (RUSTFS_OBJECT_LOCK_ACQUIRE_TIMEOUT=5s)",
+    "recommended_remediation": "Enable internode channel isolation so bulk I/O cannot stall Lock/UnLock RPCs; mitigate writer-preference reader starvation on hot keys"
+  },
+  {
+    "rank": 2,
+    "canonical_cause": "service_unavailable_5s_timeout_cliff",
+    "count": 2,
+    "share_percent": 0.44,
+    "affected_scenarios": [
+      "mixed-release-gate@c=512"
+    ],
+    "dominant_cliff_bucket": "4.2-6.5s (~5s_lock_drive_permit_cliff)",
+    "server_code_location_hint": "rustfs/src/error.rs & rustfs/src/server/gateway_handlers/error.rs",
+    "recommended_remediation": "Inspect x-rustfs-503-subcause header, OTLP metric deltas, and /rustfs/admin/v3/top/locks snapshot in artifacts"
+  }
+]

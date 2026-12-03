@@ -1,0 +1,40 @@
+[stress-503-gate] Executing: /mnt/work/auto-testing/tools/rustfs-stress/target/release/rustfs-stress gate --cluster-mode spawn-local --out-dir /mnt/work/evidence/spawn-local/candidate-104d3b27d-r3 --config /mnt/work/auto-testing/configs/stress_503_gate.toml --rustfs-bin /mnt/work/binaries/rustfs-104d3b27d95c39ec444ee276ad980a705f1610b8-linux-amd64
+[rustfs-stress] Embedded OTLP receiver listening on http://127.0.0.1:34681/v1/metrics
+[rustfs-stress] Spawning local 4x4 cluster from /mnt/work/binaries/rustfs-104d3b27d95c39ec444ee276ad980a705f1610b8-linux-amd64 ...
+[rustfs-stress] Target endpoints: http://127.0.0.1:44051, http://127.0.0.1:44985, http://127.0.0.1:36617, http://127.0.0.1:42829
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=797 qps=145.8 503=0 (0.00%) p99_ok=869.9ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=890 qps=153.4 503=0 (0.00%) p99_ok=1766.4ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=1016 qps=155.4 503=0 (0.00%) p99_ok=4015.6ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=1170 qps=165.5 503=0 (0.00%) p99_ok=7056.9ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=409 qps=67.4 503=0 (0.00%) p99_ok=2492.2ms causes={}
+[rustfs-stress] hot-key-contention c=64 -> reqs=543 qps=76.2 503=0 (0.00%) p99_ok=4552.4ms causes={}
+[rustfs-stress] hot-key-contention c=128 -> reqs=830 qps=99.2 503=22 (2.65%) p99_ok=4822.1ms causes={"namespace_lock_timeout": 22}
+[rustfs-stress] hot-key-contention c=256 -> reqs=619 qps=79.0 503=105 (16.96%) p99_ok=6610.5ms causes={"namespace_lock_timeout": 105}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=122 qps=9.9 503=0 (0.00%) p99_ok=8212.2ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=230 qps=11.2 503=0 (0.00%) p99_ok=13471.4ms causes={}
+[rustfs-stress] multipart-blitz c=128 -> reqs=456 qps=10.4 503=2 (0.44%) p99_ok=28409.6ms causes={"namespace_lock_timeout": 2}
+[rustfs-stress] multipart-blitz c=192 -> reqs=655 qps=10.6 503=2 (0.31%) p99_ok=33922.4ms causes={"namespace_lock_timeout": 2}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=1554 qps=295.4 503=0 (0.00%) p99_ok=728.8ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=1823 qps=326.3 503=0 (0.00%) p99_ok=1750.4ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=2259 qps=378.1 503=0 (0.00%) p99_ok=3814.9ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=2710 qps=354.9 503=0 (0.00%) p99_ok=6074.8ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=592 qps=79.6 503=0 (0.00%) p99_ok=3697.8ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=619 qps=66.3 503=0 (0.00%) p99_ok=8645.1ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=486 qps=38.7 503=8 (1.65%) p99_ok=12508.1ms causes={"service_unavailable_5s_timeout_cliff": 2, "service_unavailable_unattributed": 6}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=747 qps=89.8 503=167 (22.36%) p99_ok=8254.2ms causes={"disk_full": 152, "service_unavailable_unattributed": 4, "storage_write_quorum": 11}
+
+[rustfs-stress] === Running Scenario `readiness-recovery` (steps=[64], step_dur=10s) ===
+[rustfs-stress] readiness-recovery c=64 -> reqs=1144 qps=86.6 503=119 (10.40%) p99_ok=4379.6ms causes={"readiness_pending": 118, "service_unavailable_unattributed": 1}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=19671 total_503=425 (2.160%) gate=FAIL -> artifacts in /mnt/work/evidence/spawn-local/candidate-104d3b27d-r3
+  [GATE VIOLATION] multipart-blitz c=128: 2/456 first-attempt failures (limit 0.200%), including 0 failures subject to the ordinary budget (limit 0.200%)

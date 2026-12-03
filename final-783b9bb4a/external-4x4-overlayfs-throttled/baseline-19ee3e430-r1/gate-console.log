@@ -1,0 +1,41 @@
+[rustfs-stress] Embedded OTLP receiver listening on http://0.0.0.0:4318/v1/metrics
+[rustfs-stress] Target endpoints: http://172.27.64.2:9000, http://172.27.64.3:9000, http://172.27.64.4:9000, http://172.27.64.5:9000
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=1392 qps=267.3 503=0 (0.00%) p99_ok=454.7ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=1382 qps=237.1 503=0 (0.00%) p99_ok=1193.7ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=2016 qps=289.0 503=0 (0.00%) p99_ok=2708.6ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=2357 qps=312.0 503=0 (0.00%) p99_ok=4672.5ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=96 qps=14.1 503=27 (28.12%) p99_ok=4363.3ms causes={"namespace_lock_timeout": 27}
+[rustfs-stress] hot-key-contention c=64 -> reqs=192 qps=28.2 503=61 (31.77%) p99_ok=4255.9ms causes={"namespace_lock_timeout": 61}
+[rustfs-stress] hot-key-contention c=128 -> reqs=292 qps=42.3 503=110 (37.67%) p99_ok=4334.0ms causes={"namespace_lock_timeout": 110}
+[rustfs-stress] hot-key-contention c=256 -> reqs=549 qps=70.8 503=216 (39.34%) p99_ok=4443.4ms causes={"namespace_lock_timeout": 216}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=188 qps=25.6 503=0 (0.00%) p99_ok=1929.4ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=264 qps=25.4 503=8 (3.03%) p99_ok=4847.7ms causes={"storage_write_quorum": 8}
+[rustfs-stress] multipart-blitz c=128 -> reqs=342 qps=31.7 503=140 (40.94%) p99_ok=8803.9ms causes={"storage_write_quorum": 140}
+[rustfs-stress] multipart-blitz c=192 -> reqs=436 qps=22.7 503=199 (45.64%) p99_ok=13538.1ms causes={"storage_read_quorum": 5, "storage_write_quorum": 194}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=2962 qps=561.2 503=0 (0.00%) p99_ok=743.5ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=4864 qps=889.7 503=0 (0.00%) p99_ok=713.8ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=7431 qps=1266.4 503=0 (0.00%) p99_ok=1136.0ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=11213 qps=1844.5 503=0 (0.00%) p99_ok=2467.3ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=1200 qps=220.0 503=0 (0.00%) p99_ok=1323.9ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=1805 qps=287.4 503=0 (0.00%) p99_ok=2349.3ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=2817 qps=375.6 503=0 (0.00%) p99_ok=4265.3ms causes={}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=1832 qps=235.8 503=8 (0.44%) p99_ok=7540.1ms causes={"storage_read_quorum": 4, "storage_write_quorum": 4}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=43630 total_503=769 (1.762%) gate=FAIL -> artifacts in /evidence/external-4x4/baseline-19ee3e430-r1
+  [GATE VIOLATION] HTTP 5xx responses other than 503 (2) exceeded max_http_500_count (0)
+  [GATE VIOLATION] hot-key-contention c=32: 96 measured attempts, 50 successful 2xx (minimum 100 attempts and one success)
+  [GATE VIOLATION] hot-key-contention c=32: 27/96 first-attempt failures (limit 25.000%), including 12 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=64: 61/192 first-attempt failures (limit 25.000%), including 27 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=128: 110/292 first-attempt failures (limit 25.000%), including 43 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] multipart-blitz c=64: 8/264 first-attempt failures (limit 0.200%), including 0 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] multipart-blitz c=128: 152/342 first-attempt failures (limit 0.200%), including 12 failures subject to the ordinary budget (limit 0.200%)

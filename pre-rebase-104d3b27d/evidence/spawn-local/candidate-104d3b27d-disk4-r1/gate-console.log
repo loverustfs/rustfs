@@ -1,0 +1,41 @@
+[stress-503-gate] Executing: /mnt/work/auto-testing/tools/rustfs-stress/target/release/rustfs-stress gate --cluster-mode spawn-local --out-dir /mnt/work/evidence/spawn-local/candidate-104d3b27d-disk4-r1 --config /mnt/work/auto-testing/configs/stress_503_gate.toml --rustfs-bin /mnt/work/binaries/rustfs-104d3b27d95c39ec444ee276ad980a705f1610b8-linux-amd64
+[rustfs-stress] Embedded OTLP receiver listening on http://127.0.0.1:40633/v1/metrics
+[rustfs-stress] Spawning local 4x4 cluster from /mnt/work/binaries/rustfs-104d3b27d95c39ec444ee276ad980a705f1610b8-linux-amd64 ...
+[rustfs-stress] Target endpoints: http://127.0.0.1:37081, http://127.0.0.1:42743, http://127.0.0.1:34695, http://127.0.0.1:39039
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=792 qps=144.0 503=0 (0.00%) p99_ok=844.6ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=908 qps=159.1 503=0 (0.00%) p99_ok=1783.2ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=1018 qps=156.4 503=0 (0.00%) p99_ok=3780.3ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=1187 qps=156.0 503=0 (0.00%) p99_ok=7594.6ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=418 qps=65.0 503=0 (0.00%) p99_ok=2685.7ms causes={}
+[rustfs-stress] hot-key-contention c=64 -> reqs=572 qps=78.0 503=1 (0.17%) p99_ok=4046.9ms causes={"namespace_lock_timeout": 1}
+[rustfs-stress] hot-key-contention c=128 -> reqs=660 qps=75.1 503=15 (2.27%) p99_ok=5217.8ms causes={"namespace_lock_timeout": 15}
+[rustfs-stress] hot-key-contention c=256 -> reqs=799 qps=83.3 503=73 (9.14%) p99_ok=6383.3ms causes={"namespace_lock_timeout": 73}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=120 qps=10.7 503=0 (0.00%) p99_ok=7978.4ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=228 qps=11.4 503=0 (0.00%) p99_ok=13346.1ms causes={}
+[rustfs-stress] multipart-blitz c=128 -> reqs=456 qps=10.6 503=2 (0.44%) p99_ok=27458.6ms causes={"namespace_lock_timeout": 2}
+[rustfs-stress] multipart-blitz c=192 -> reqs=580 qps=10.1 503=4 (0.69%) p99_ok=34610.7ms causes={"namespace_lock_timeout": 4}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=1446 qps=274.8 503=0 (0.00%) p99_ok=635.7ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=1794 qps=323.4 503=0 (0.00%) p99_ok=1443.7ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=2406 qps=399.6 503=0 (0.00%) p99_ok=3372.6ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=2757 qps=382.7 503=0 (0.00%) p99_ok=5912.2ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=547 qps=77.5 503=0 (0.00%) p99_ok=2964.3ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=729 qps=83.3 503=0 (0.00%) p99_ok=8739.9ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=425 qps=35.9 503=2 (0.47%) p99_ok=11794.2ms causes={"service_unavailable_unattributed": 2}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=576 qps=21.9 503=97 (16.84%) p99_ok=25831.3ms causes={"service_unavailable_unattributed": 1, "storage_read_quorum": 27, "storage_timeout": 69}
+
+[rustfs-stress] === Running Scenario `readiness-recovery` (steps=[64], step_dur=10s) ===
+[rustfs-stress] readiness-recovery c=64 -> reqs=1539 qps=109.0 503=253 (16.44%) p99_ok=3666.9ms causes={"readiness_pending": 252, "service_unavailable_5s_timeout_cliff": 1}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=19957 total_503=447 (2.240%) gate=FAIL -> artifacts in /mnt/work/evidence/spawn-local/candidate-104d3b27d-disk4-r1
+  [GATE VIOLATION] multipart-blitz c=128: 2/456 first-attempt failures (limit 0.200%), including 0 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] readiness-recovery c=64: missing verified restart and post-readiness write evidence

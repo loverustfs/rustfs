@@ -1,0 +1,45 @@
+[stress-503-gate] Executing: /mnt/work/auto-testing/tools/rustfs-stress/target/release/rustfs-stress gate --cluster-mode spawn-local --out-dir /mnt/work/evidence/spawn-local/baseline-b71942cf-r1 --config /mnt/work/auto-testing/configs/stress_503_gate.toml --rustfs-bin /mnt/work/binaries/rustfs-b71942cf2609642d1656bd5106b28037ff25fcac-linux-amd64
+[rustfs-stress] Embedded OTLP receiver listening on http://127.0.0.1:35799/v1/metrics
+[rustfs-stress] Spawning local 4x4 cluster from /mnt/work/binaries/rustfs-b71942cf2609642d1656bd5106b28037ff25fcac-linux-amd64 ...
+[rustfs-stress] Target endpoints: http://127.0.0.1:42213, http://127.0.0.1:36415, http://127.0.0.1:45437, http://127.0.0.1:35945
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=716 qps=130.6 503=0 (0.00%) p99_ok=913.5ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=806 qps=137.9 503=0 (0.00%) p99_ok=1951.8ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=956 qps=149.1 503=0 (0.00%) p99_ok=4021.3ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=1103 qps=152.4 503=0 (0.00%) p99_ok=7130.7ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=98 qps=12.4 503=22 (22.45%) p99_ok=4934.3ms causes={"namespace_lock_timeout": 22}
+[rustfs-stress] hot-key-contention c=64 -> reqs=153 qps=20.8 503=43 (28.10%) p99_ok=4702.3ms causes={"namespace_lock_timeout": 43}
+[rustfs-stress] hot-key-contention c=128 -> reqs=263 qps=34.6 503=109 (41.44%) p99_ok=3867.6ms causes={"namespace_lock_timeout": 109}
+[rustfs-stress] hot-key-contention c=256 -> reqs=422 qps=54.1 503=204 (48.34%) p99_ok=5007.0ms causes={"namespace_lock_timeout": 204}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=116 qps=10.4 503=0 (0.00%) p99_ok=7926.2ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=230 qps=11.2 503=0 (0.00%) p99_ok=14272.2ms causes={}
+[rustfs-stress] multipart-blitz c=128 -> reqs=456 qps=10.7 503=2 (0.44%) p99_ok=26988.5ms causes={"namespace_lock_timeout": 2}
+[rustfs-stress] multipart-blitz c=192 -> reqs=607 qps=10.0 503=4 (0.66%) p99_ok=33034.4ms causes={"namespace_lock_timeout": 4}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=1302 qps=247.9 503=0 (0.00%) p99_ok=689.7ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=1597 qps=287.2 503=0 (0.00%) p99_ok=2325.2ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=2189 qps=349.9 503=0 (0.00%) p99_ok=3512.5ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=2393 qps=332.9 503=0 (0.00%) p99_ok=6087.2ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=541 qps=75.9 503=0 (0.00%) p99_ok=3044.6ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=519 qps=50.8 503=0 (0.00%) p99_ok=7261.5ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=562 qps=45.7 503=1 (0.18%) p99_ok=12171.7ms causes={"service_unavailable_unattributed": 1}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=643 qps=25.7 503=148 (23.02%) p99_ok=24967.6ms causes={"namespace_lock_timeout": 22, "service_unavailable_5s_timeout_cliff": 1, "service_unavailable_unattributed": 11, "storage_read_quorum": 47, "storage_timeout": 66, "storage_write_quorum": 1}
+
+[rustfs-stress] === Running Scenario `readiness-recovery` (steps=[64], step_dur=10s) ===
+[rustfs-stress] readiness-recovery c=64 -> reqs=1288 qps=94.9 503=181 (14.05%) p99_ok=4308.3ms causes={"readiness_pending": 180, "service_unavailable_5s_timeout_cliff": 1}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=16960 total_503=714 (4.210%) gate=FAIL -> artifacts in /mnt/work/evidence/spawn-local/baseline-b71942cf-r1
+  [GATE VIOLATION] hot-key-contention c=32: 98 measured attempts, 55 successful 2xx (minimum 100 attempts and one success)
+  [GATE VIOLATION] hot-key-contention c=32: 22/98 first-attempt failures (limit 25.000%), including 11 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=64: 43/153 first-attempt failures (limit 25.000%), including 10 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] hot-key-contention c=128: 109/263 first-attempt failures (limit 25.000%), including 41 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] multipart-blitz c=128: 2/456 first-attempt failures (limit 0.200%), including 0 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] readiness-recovery c=64: missing verified restart and post-readiness write evidence

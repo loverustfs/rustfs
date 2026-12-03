@@ -1,0 +1,73 @@
+   Compiling rustfs-ecstore v1.0.8 (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/worktrees/remotedisk/crates/ecstore)
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `rustfs-ecstore` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.23s
+     Running unittests src/lib.rs (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/build-targets/remotedisk/debug/build/rustfs-ecstore/80a2833774c82d8c/out/rustfs_ecstore-80a2833774c82d8c)
+
+running 7 tests
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_concurrent_success_and_timeout_toctou_linearizability ... [DIAG][toctou_linearizability] rounds=128 false_host_degradations=0 false_drive_suspects=1
+
+thread 'cluster::rpc::remote_disk::tests::peer_drive_progress_regression_concurrent_success_and_timeout_toctou_linearizability' (12803187) panicked at crates/ecstore/src/cluster/rpc/remote_disk.rs:15910:9:
+assertion `left == right` failed: a concurrent drive operation success must never leave the drive in Suspect under any interleaving
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_peer_batch_headers_advance_host_only_not_representative_drive ... [DIAG][peer_batch_headers] rep_state_after_headers=Online rep_completed_before=0 rep_completed_after=1 host_completed_before=0 host_completed_after=1 host_degraded_after_headers=false
+
+thread 'cluster::rpc::remote_disk::tests::peer_drive_progress_regression_peer_batch_headers_advance_host_only_not_representative_drive' (12803832) panicked at crates/ecstore/src/cluster/rpc/remote_disk.rs:15965:9:
+assertion `left == right` failed: batch stream headers must NOT prematurely promote a Suspect representative drive to Online
+  left: Online
+ right: Suspect
+FAILED
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_same_disk_progress_and_domain_replies_prevent_false_fault ... [DIAG][same_disk_progress] d0_state=Suspect d0_faulty=false d0_completed=0 d1_state=Suspect host_completed=0 channel_cached=false host_degraded=true
+
+thread 'cluster::rpc::remote_disk::tests::peer_drive_progress_regression_same_disk_progress_and_domain_replies_prevent_false_fault' (12803833) panicked at crates/ecstore/src/cluster/rpc/remote_disk.rs:15417:9:
+assertion `left == right` failed: same-drive domain reply (FileNotFound) proves drive progress and must keep d0 Online
+  left: Suspect
+ right: Online
+FAILED
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_sibling_disk_progress_preserves_host_and_healthy_drives ... [DIAG][sibling_progress] d0_state=Suspect d0_faulty=false d1_state=Suspect d2_state=Online d3_state=Online d0_rejected=Err(Timeout) healthy_drives_rejected=2 channel_cached=true host_degraded=true
+
+thread 'cluster::rpc::remote_disk::tests::peer_drive_progress_regression_sibling_disk_progress_preserves_host_and_healthy_drives' (12803834) panicked at crates/ecstore/src/cluster/rpc/remote_disk.rs:15331:9:
+assertion `left == right` failed
+  left: Suspect
+ right: Offline
+FAILED
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_single_disk_isolation_vs_whole_host_recovery_probe ... [DIAG][single_vs_whole_host] state_after_tcp_only=Online completed_before_tcp=0 completed_after_tcp=2 d0_isolated=Ok(()) single_disk_host_degraded=false d2_during_single_stall=Ok(()) whole_host_degraded=true channel_after_whole_stall=false d3_while_degraded=Err(Timeout) probe_recovered=false degraded_after_probe=true d0_after_probe=Online d3_after_probe=Err(Timeout)
+
+thread 'cluster::rpc::remote_disk::tests::peer_drive_progress_regression_single_disk_isolation_vs_whole_host_recovery_probe' (12803835) panicked at crates/ecstore/src/cluster/rpc/remote_disk.rs:15673:9:
+assertion `left == right` failed: bare kernel TCP connect must not promote Suspect drive back to Online without disk_info RPC
+  left: Online
+ right: Suspect
+FAILED
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_stale_pre_recovery_requests_do_not_redegrade_or_knock_back_returning ... [DIAG][stale_pre_recovery] d0_state_after_stale=Offline d2_state=Suspect d3_state=Suspect host_degraded_after_stale=true channel_cached_after_stale=false d1_probe=Err(Timeout)
+
+thread 'cluster::rpc::remote_disk::tests::peer_drive_progress_regression_stale_pre_recovery_requests_do_not_redegrade_or_knock_back_returning' (12803866) panicked at crates/ecstore/src/cluster/rpc/remote_disk.rs:15806:9:
+assertion `left == right` failed: stale pre-recovery timeout must not knock Returning drive back to Offline
+  left: Offline
+ right: Returning
+FAILED
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_two_independent_peers_isolate_timeouts_and_progress ... [DIAG][two_peers] peer_a_degraded=false a0_state=Suspect a1_state=Suspect a2_fast_fail_res=Ok(()) a2_closure_ran=true peer_b_degraded=false peer_b_channel_cached=true b0_res=Ok(())
+
+thread 'cluster::rpc::remote_disk::tests::peer_drive_progress_regression_two_independent_peers_isolate_timeouts_and_progress' (12803867) panicked at crates/ecstore/src/cluster/rpc/remote_disk.rs:15538:9:
+Peer B successes must not mask Peer A's 2-drive read_operation_deadline stall
+FAILED
+
+failures:
+
+failures:
+    cluster::rpc::remote_disk::tests::peer_drive_progress_regression_concurrent_success_and_timeout_toctou_linearizability
+    cluster::rpc::remote_disk::tests::peer_drive_progress_regression_peer_batch_headers_advance_host_only_not_representative_drive
+    cluster::rpc::remote_disk::tests::peer_drive_progress_regression_same_disk_progress_and_domain_replies_prevent_false_fault
+    cluster::rpc::remote_disk::tests::peer_drive_progress_regression_sibling_disk_progress_preserves_host_and_healthy_drives
+    cluster::rpc::remote_disk::tests::peer_drive_progress_regression_single_disk_isolation_vs_whole_host_recovery_probe
+    cluster::rpc::remote_disk::tests::peer_drive_progress_regression_stale_pre_recovery_requests_do_not_redegrade_or_knock_back_returning
+    cluster::rpc::remote_disk::tests::peer_drive_progress_regression_two_independent_peers_isolate_timeouts_and_progress
+
+test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 7881 filtered out; finished in 0.76s
+
+error: test failed, to rerun pass `-p rustfs-ecstore --lib`

@@ -1,0 +1,456 @@
+=== [1/5] Regression Suite (peer_drive_progress_regression_) ===
+   Compiling rustfs-ecstore v1.0.8 (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/worktrees/remotedisk/crates/ecstore)
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `rustfs-ecstore` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 13s
+     Running unittests src/lib.rs (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/build-targets/remotedisk/debug/build/rustfs-ecstore/80a2833774c82d8c/out/rustfs_ecstore-80a2833774c82d8c)
+
+running 8 tests
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_concurrent_success_and_timeout_toctou_linearizability ... [DIAG][toctou_linearizability] rounds=128 false_host_degradations=0 false_drive_suspects=0
+ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_error_classification_separates_drive_and_host_criteria ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_peer_batch_headers_advance_host_only_not_representative_drive ... [DIAG][peer_batch_headers] rep_state_after_headers=Suspect rep_completed_before=0 rep_completed_after=0 host_completed_before=0 host_completed_after=1 host_degraded_after_headers=false
+ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_same_disk_progress_and_domain_replies_prevent_false_fault ... [DIAG][same_disk_progress] d0_state=Online d0_faulty=false d0_completed=1 d1_state=Suspect host_completed=2 channel_cached=true host_degraded=false
+ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_sibling_disk_progress_preserves_host_and_healthy_drives ... [DIAG][sibling_progress] d0_state=Offline d0_faulty=true d1_state=Suspect d2_state=Online d3_state=Online d0_rejected=Err(FaultyDisk) healthy_drives_rejected=0 channel_cached=true host_degraded=false
+ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_single_disk_isolation_vs_whole_host_recovery_probe ... [DIAG][single_vs_whole_host] state_after_tcp_only=Suspect completed_before_tcp=0 completed_after_tcp=0 d0_isolated=Err(FaultyDisk) single_disk_host_degraded=false d2_during_single_stall=Ok(()) whole_host_degraded=true channel_after_whole_stall=false d3_while_degraded=Err(Timeout) probe_recovered=true degraded_after_probe=false d0_after_probe=Online d3_after_probe=Ok(())
+ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_stale_pre_recovery_requests_do_not_redegrade_or_knock_back_returning ... [DIAG][stale_pre_recovery] d0_state_after_stale=Returning d2_state=Suspect d3_state=Suspect host_degraded_after_stale=false channel_cached_after_stale=true d1_probe=Ok(())
+ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_two_independent_peers_isolate_timeouts_and_progress ... [DIAG][two_peers] peer_a_degraded=true a0_state=Suspect a1_state=Suspect a2_fast_fail_res=Err(Timeout) a2_closure_ran=false peer_b_degraded=false peer_b_channel_cached=true b0_res=Ok(())
+ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 7881 filtered out; finished in 0.56s
+
+=== [2/5] Full cluster::rpc::remote_disk::tests Suite ===
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `rustfs-ecstore` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s
+     Running unittests src/lib.rs (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/build-targets/remotedisk/debug/build/rustfs-ecstore/80a2833774c82d8c/out/rustfs_ecstore-80a2833774c82d8c)
+
+running 198 tests
+test cluster::rpc::remote_disk::tests::batch_metadata_rpc_mode_only_auto_falls_back_on_unimplemented ... ok
+test cluster::rpc::remote_disk::tests::batch_metadata_rpc_mode_defaults_to_off_and_parses_supported_values ... ok
+test cluster::rpc::remote_disk::tests::compare_and_update_wire_outcome_fails_closed ... ok
+test cluster::rpc::remote_disk::tests::compat_json_keeps_json_when_msgpack_only_lacks_fleet_confirmation ... ok
+test cluster::rpc::remote_disk::tests::bulk_body_admission_is_shared_per_peer_and_releases_on_drop ... ok
+test cluster::rpc::remote_disk::tests::batch_metadata_rpc_mode_uses_get_coalescer_env_before_batch_env ... ok
+test cluster::rpc::remote_disk::tests::compat_json_dual_writes_by_default ... ok
+test cluster::rpc::remote_disk::tests::batch_metadata_rpc_mode_uses_documented_env_before_legacy_alias ... ok
+test cluster::rpc::remote_disk::tests::decoded_remote_metadata_rejects_default_like_delete_marker ... ok
+test cluster::rpc::remote_disk::tests::delete_recovery_inspection_rejects_wrong_transaction_object_and_protocol ... ok
+test cluster::rpc::remote_disk::tests::batch_metadata_rpc_mode_falls_back_to_legacy_env_alias ... ok
+test cluster::rpc::remote_disk::tests::complete_body_permit_holds_peer_slot_until_caller_scope_ends ... ok
+test cluster::rpc::remote_disk::tests::compat_json_restores_json_when_either_msgpack_only_gate_is_removed ... ok
+test cluster::rpc::remote_disk::tests::batch_read_version_response_decode_reports_corrupt_msgpack_item ... ok
+test cluster::rpc::remote_disk::tests::delete_versions_response_preserves_typed_item_errors ... ok
+test cluster::rpc::remote_disk::tests::delete_versions_response_accepts_legacy_string_errors ... ok
+test cluster::rpc::remote_disk::tests::delete_versions_response_rejects_misaligned_item_errors ... ok
+test cluster::rpc::remote_disk::tests::delete_options_named_wire_preserves_rollback_and_legacy_marker_fields ... ok
+test cluster::rpc::remote_disk::tests::disk_mutation_digest_marks_rolling_compatibility ... ok
+test cluster::rpc::remote_disk::tests::batch_read_version_response_decode_reports_corrupt_json_item ... ok
+test cluster::rpc::remote_disk::tests::batch_read_version_response_rejects_invalid_success_metadata ... ok
+test cluster::rpc::remote_disk::tests::batch_read_version_response_decode_prefers_msgpack_payloads ... ok
+test cluster::rpc::remote_disk::tests::bounded_delete_discovery_old_peer_rejects_without_paginated_fallback ... ok
+test cluster::rpc::remote_disk::tests::endpoint_reconnect_admits_ready_drive_while_another_format_probe_is_blocked ... ok
+test cluster::rpc::remote_disk::tests::complete_body_gate_wait_is_cancellation_safe_before_channel_lookup ... ok
+test cluster::rpc::remote_disk::tests::complete_body_wait_timeout_does_not_mark_peer_faulty ... ok
+test cluster::rpc::remote_disk::tests::bounded_delete_discovery_lost_remote_reply_leaves_no_cursor ... ok
+test cluster::rpc::remote_disk::tests::delete_volume_bounds_the_wait_on_a_stalled_peer ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_accepts_max_metadata_timeout ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_uses_final_attempt_at_exact_backoff_boundary ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_uses_final_attempt_below_backoff_budget ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_does_not_retry_business_errors ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_attempt_timeout_marks_health_without_evicting ... ok
+test cluster::rpc::remote_disk::tests::faulty_handle_runs_only_one_recovery_monitor ... ok
+test cluster::rpc::remote_disk::tests::format_control_requires_explicit_durable_success_response ... ok
+test cluster::rpc::remote_disk::tests::format_control_attempt_metrics_count_each_outcome_once ... ok
+test cluster::rpc::remote_disk::tests::host_timeout_fast_fail_requires_two_distinct_disks_and_clears_on_success ... ok
+test cluster::rpc::remote_disk::tests::list_volumes_decode_rejects_a_malformed_entry ... ok
+test cluster::rpc::remote_disk::tests::malformed_nonempty_delete_options_do_not_fall_back_to_json ... ok
+test cluster::rpc::remote_disk::tests::guarded_delete_old_peer_rejects_without_legacy_fallback ... ok
+test cluster::rpc::remote_disk::tests::endpoint_reconnect_failure_preserves_registered_remote_recovery ... ok
+test cluster::rpc::remote_disk::tests::endpoint_reconnect_stops_old_remote_monitor_only_after_publication ... ok
+test cluster::rpc::remote_disk::tests::missing_read_disks_cancellation_leaves_no_published_handle ... ok
+test cluster::rpc::remote_disk::tests::missing_read_disks_do_not_claim_local_or_misconfigured_endpoints ... ok
+test cluster::rpc::remote_disk::tests::compat_json_omits_json_only_after_fleet_confirmation ... ok
+test cluster::rpc::remote_disk::tests::complete_body_gate_serializes_real_unary_response_lifetimes ... ok
+test cluster::rpc::remote_disk::tests::list_volumes_bounds_the_wait_on_a_stalled_peer ... ok
+test cluster::rpc::remote_disk::tests::missing_read_disks_expired_waiter_does_not_start_another_probe ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_honors_configured_retry_count ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_reset_during_backoff_preserves_recovery ... ok
+test cluster::rpc::remote_disk::tests::delete_versions_request_encoding_preserves_batches_and_fleet_guards ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_stops_when_disk_turns_offline_during_backoff ... ok
+test cluster::rpc::remote_disk::tests::msgpack_eligible_requests_bind_one_policy_and_bounded_local_retry ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_still_retries_within_shared_deadline ... ok
+test cluster::rpc::remote_disk::tests::multipart_publication_response_is_strict_and_redacts_codec_errors ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_error_classification_separates_drive_and_host_criteria ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_uses_remaining_budget_for_final_attempt ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_zero_retries_runs_once ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_peer_batch_headers_advance_host_only_not_representative_drive ... ok
+test cluster::rpc::remote_disk::tests::execute_read_with_retry_zero_timeout_disables_the_deadline ... ok
+test cluster::rpc::remote_disk::tests::multipart_source_recovery_rejects_malformed_and_unrelated_replies ... ok
+test cluster::rpc::remote_disk::tests::multipart_source_recovery_does_not_accept_caller_constructed_claim_proofs ... ok
+test cluster::rpc::remote_disk::tests::multipart_index_old_disk_info_handler_is_not_a_ready_empty_index ... ok
+test cluster::rpc::remote_disk::tests::multipart_source_recovery_old_peer_rejects_without_generic_fallback ... ok
+test cluster::rpc::remote_disk::tests::multipart_rename_old_peer_rejects_without_legacy_fallback ... ok
+test cluster::rpc::remote_disk::tests::prewarm_claim_is_deduplicated_and_released_after_failure ... ok
+test cluster::rpc::remote_disk::tests::read_multiple_response_decode_falls_back_to_json_payloads ... ok
+test cluster::rpc::remote_disk::tests::read_multiple_response_decode_prefers_msgpack_payloads ... ok
+test cluster::rpc::remote_disk::tests::read_multiple_response_decode_reports_corrupt_json_item ... ok
+test cluster::rpc::remote_disk::tests::read_multiple_response_decode_reports_corrupt_msgpack_item ... ok
+test cluster::rpc::remote_disk::tests::read_multiple_response_payload_len_prefers_msgpack_and_falls_back_to_json ... ok
+test cluster::rpc::remote_disk::tests::pool_meta_native_recovery_uses_bulk_channel_without_replacing_control ... ok
+test cluster::rpc::remote_disk::tests::quota_fence_old_peer_rejects_without_legacy_fallback ... ok
+test cluster::rpc::remote_disk::tests::pool_meta_native_old_peer_rejects_without_legacy_fallback ... ok
+test cluster::rpc::remote_disk::tests::recoverable_batch_delete_rejects_invalid_error_codes_and_length ... ok
+test cluster::rpc::remote_disk::tests::missing_read_disks_preserve_concurrently_published_handles ... ok
+test cluster::rpc::remote_disk::tests::recovery_monitor_releases_lease_when_dropped_before_first_poll ... ok
+test cluster::rpc::remote_disk::tests::recoverable_batch_delete_diagnostics_preserve_context_and_redact_error_details ... ok
+test cluster::rpc::remote_disk::tests::missing_read_disks_reject_foreign_format_and_back_off ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_fresh_open_short_eof_is_retired_from_adaptive_decode ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_fresh_open_timeout_preserves_timed_out_kind ... ok
+test cluster::rpc::remote_disk::tests::missing_read_disks_reconnect_before_periodic_monitor_and_coalesce ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_missing_fresh_reader_is_retired_from_adaptive_decode ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_concurrent_success_and_timeout_toctou_linearizability ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_resumes_from_emitted_bytes_without_duplicates ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_second_body_reset_is_retired_from_adaptive_decode ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_treats_error_after_requested_length_as_eof ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_unbounded_clean_eof_wins_over_speculative_resume ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_drop_cancels_pending_fresh_open ... ok
+test cluster::rpc::remote_disk::tests::remote_disk_health_wrapper_balances_task_cancellation ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_two_independent_peers_isolate_timeouts_and_progress ... ok
+test cluster::rpc::remote_disk::tests::remote_disk_recovery_probe_logs_keep_request_id_span_context ... ok
+test cluster::rpc::remote_disk::tests::remote_read_error_conversion_preserves_recovery_classification ... ok
+test cluster::rpc::remote_disk::tests::remote_read_retries_preserve_signed_admission_after_sender_scope_ends ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_same_disk_progress_and_domain_replies_prevent_false_fault ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_fresh_open_non_timeout_error_is_retired_from_adaptive_decode ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_fresh_open_short_eof_is_retired_from_adaptive_decode ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_fresh_open_timeout_preserves_timed_out_kind ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_sibling_disk_progress_preserves_host_and_healthy_drives ... ok
+test cluster::rpc::remote_disk::tests::remote_disk_network_error_starts_recovery_monitor_with_request_context ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_resumes_from_emitted_bytes_without_duplicates ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_retries_at_most_once_and_preserves_non_retryable_errors ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_second_body_reset_is_retired_from_adaptive_decode ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_treats_error_after_requested_length_as_eof ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_zero_capacity_poll_is_a_noop ... ok
+test cluster::rpc::remote_disk::tests::remote_walk_keeps_remote_read_broken_pipe_as_transport_failure ... ok
+test cluster::rpc::remote_disk::tests::remote_walk_preserves_local_metacache_consumer_close ... ok
+test cluster::rpc::remote_disk::tests::rename_admission_is_weighted_shared_and_released_per_item ... ok
+test cluster::rpc::remote_disk::tests::rename_admission_quarantine_holds_after_ambiguity ... ok
+test cluster::rpc::remote_disk::tests::rename_admission_quarantine_metrics_release_when_runtime_stops ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_drop_cancels_pending_fresh_open ... ok
+test cluster::rpc::remote_disk::tests::recoverable_batch_delete_survives_the_control_rpc_deadline ... ok
+test cluster::rpc::remote_disk::tests::remote_disk_builds_optional_complete_body_gate_from_configuration ... ok
+test cluster::rpc::remote_disk::tests::read_version_uses_the_metadata_timeout_on_a_stalled_peer ... ok
+test cluster::rpc::remote_disk::tests::rename_admission_timeout_is_visible_without_stage_metrics ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_stream_drop_quarantines_only_missing_items ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_stream_incomplete_eof_quarantines_only_missing_items ... ok
+test cluster::rpc::remote_disk::tests::rename_call_guard_quarantines_only_after_dispatch ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_hashed_timeout_is_retired_from_adaptive_decode ... ok
+test cluster::rpc::remote_disk::tests::rename_call_guard_timeout_starts_a_fresh_ambiguity_hold ... ok
+test cluster::rpc::remote_disk::tests::rename_data_resp_named_msgpack_is_smaller_than_json ... ok
+test cluster::rpc::remote_disk::tests::rename_data_file_info_named_msgpack_is_smaller_than_json ... ok
+test cluster::rpc::remote_disk::tests::rename_data_inline_file_info_msgpack_reserves_known_payloads ... ok
+test cluster::rpc::remote_disk::tests::rename_data_response_accepts_legacy_json_without_decode_error ... ok
+test cluster::rpc::remote_disk::tests::rename_dispatch_budget_only_starts_after_the_quorum_signal ... ok
+test cluster::rpc::remote_disk::tests::rename_dispatch_budget_does_not_cancel_a_dispatched_rpc ... ok
+test cluster::rpc::remote_disk::tests::resumed_read_request_checks_large_offsets ... ok
+test cluster::rpc::remote_disk::tests::rpc_failure_warnings_are_bounded_per_remote_disk ... ok
+test cluster::rpc::remote_disk::tests::request_compat_send_sites_keep_manifest_json_encoders ... ok
+test cluster::rpc::remote_disk::tests::snapshot_lease_response_requires_current_protocol_and_valid_token ... ok
+test cluster::rpc::remote_disk::tests::successful_operation_recovers_suspect_remote_disk_without_monitor ... ok
+test cluster::rpc::remote_disk::tests::remote_chunk_reader_recovers_body_stall_through_parallel_reader ... ok
+test cluster::rpc::remote_disk::tests::test_execute_with_timeout_can_ignore_network_like_error ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_hashed_timeout_is_retired_from_adaptive_decode ... ok
+test cluster::rpc::remote_disk::tests::test_copy_stream_with_buffer_copies_full_payload ... ok
+test cluster::rpc::remote_disk::tests::test_execute_with_timeout_keeps_remote_disk_online_for_business_error ... ok
+test cluster::rpc::remote_disk::tests::test_execute_with_timeout_marks_faulty_on_network_like_error ... ok
+test cluster::rpc::remote_disk::tests::remote_reader_recovers_body_stall_through_parallel_reader ... ok
+test cluster::rpc::remote_disk::tests::test_execute_with_timeout_marks_faulty_on_timeout_like_error ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_real_partial_eof_quarantines_only_missing_items ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_append_file_does_not_retry_non_retryable_open_write_error ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_basic_properties ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_close ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_create_and_append_file_use_configured_data_transport ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_real_tonic_stream_decodes_out_of_order_items_and_releases_permits ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_unimplemented_releases_real_tonic_admission ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_creation ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_disk_id ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_endpoints_with_different_schemes ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_is_online_detects_active_listener ... ok
+test cluster::rpc::remote_disk::tests::rename_dispatch_budget_releases_waiting_batch_admission_without_dispatch ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_location_validation ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_namespace_scanner_capability_falls_back_without_generation_support ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_namespace_scanner_capability_propagates_transient_failure ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_namespace_scanner_capability_rejects_legacy_transport ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_namespace_scanner_capability_rejects_old_and_incompatible_peers ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_namespace_scanner_capability_reprobes_after_peer_upgrade ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_namespace_scanner_capability_uses_configured_data_transport ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_namespace_scanner_falls_back_until_checkpoint_support_is_authenticated ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_namespace_scanner_uses_configured_data_transport ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_path ... ok
+test cluster::rpc::remote_disk::tests::test_execute_with_timeout_can_ignore_remote_timeout_failure ... ok
+test cluster::rpc::remote_disk::tests::test_execute_with_timeout_evicts_cached_connection ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_read_file_stream_does_not_retry_non_retryable_open_read_error ... ok
+test cluster::rpc::remote_disk::tests::test_execute_with_timeout_marks_remote_disk_faulty ... ok
+test cluster::rpc::remote_disk::tests::test_execute_with_timeout_zero_duration_waits_for_operation ... ok
+test cluster::rpc::remote_disk::tests::sibling_drive_progress_preserves_host_channel_without_suppressing_stalled_drive_fault ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_ref_prefers_disk_id ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_sync_properties ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_walk_dir_does_not_retry_after_partial_stream_failure ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_walk_dir_preserves_control_options ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_walk_dir_retries_once_on_retryable_transport_error ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_walk_dir_uses_configured_data_transport ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_walk_dir_uses_per_request_stall_timeout ... ok
+test cluster::rpc::remote_disk::tests::walk_stream_backpressure_limits_read_ahead_and_is_cancellable ... ok
+test cluster::rpc::remote_disk::tests::walk_stream_counts_partial_input_before_reader_failure ... ok
+test cluster::rpc::remote_disk::tests::walk_stream_counts_partial_output_before_failure ... ok
+test cluster::rpc::remote_disk::tests::walk_stream_open_retry_is_one_logical_observation ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_create_file_retries_once_on_capability_probe_timeout ... ok
+test cluster::rpc::remote_disk::tests::walk_stream_propagates_write_zero_and_flush_failures ... ok
+test cluster::rpc::remote_disk::tests::walk_stream_remote_cancellation_and_timeout_release_tracking ... ok
+test cluster::rpc::remote_disk::tests::walk_terminal_reasons_distinguish_identical_io_kinds_and_retain_error_sources ... ok
+test cluster::rpc::remote_disk::tests::walk_terminal_reasons_keep_final_open_errors_separate_from_wrapper_admission_and_deadline ... ok
+test cluster::rpc::remote_disk::tests::walk_terminal_reasons_record_faulty_admission_without_opening_a_stream ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_read_file_stream_retries_header_stall_on_fresh_connection ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_create_file_retries_once_on_retryable_open_write_error ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_read_file_stream_retries_once_on_retryable_open_read_error ... ok
+test cluster::rpc::remote_disk::tests::walk_stream_preserves_boundaries_and_short_writes ... ok
+test cluster::rpc::remote_disk::tests::missing_read_disks_timeout_releases_singleflight_and_allows_retry ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_single_disk_isolation_vs_whole_host_recovery_probe ... ok
+test cluster::rpc::remote_disk::tests::missing_read_disks_reject_wrong_slot_and_invalid_formats ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_is_online_detects_missing_listener ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_read_file_stream_disables_stall_timeout_when_configured_zero ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_read_file_stream_uses_configured_data_transport ... ok
+test cluster::rpc::remote_disk::tests::test_remote_disk_recovery_requires_disk_rpc_readiness ... ok
+test cluster::rpc::remote_disk::tests::recovery_monitor_rearms_if_disk_fails_during_teardown ... ok
+test cluster::rpc::remote_disk::tests::recovery_monitor_restores_online_then_real_reads_use_replacement_handle ... ok
+test cluster::rpc::remote_disk::tests::peer_drive_progress_regression_stale_pre_recovery_requests_do_not_redegrade_or_knock_back_returning ... ok
+
+test result: ok. 198 passed; 0 failed; 0 ignored; 0 measured; 7691 filtered out; finished in 17.92s
+
+=== [3/5] Full disk::disk_store::tests Suite ===
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `rustfs-ecstore` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running unittests src/lib.rs (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/build-targets/remotedisk/debug/build/rustfs-ecstore/80a2833774c82d8c/out/rustfs_ecstore-80a2833774c82d8c)
+
+running 89 tests
+test disk::disk_store::tests::disk_health_waiting_guard_balances_cancellation ... ok
+test disk::disk_store::tests::disk_operation_metrics_keep_lifetime_calls_separate_from_last_minute_latency ... ok
+test disk::disk_store::tests::disk_health_metrics_snapshot_excludes_recovery_monitor_waiting ... ok
+test disk::disk_store::tests::disk_health_metrics_snapshot_keeps_expired_operation_windows ... ok
+test disk::disk_store::tests::disk_health_metrics_snapshot_exports_waiting_errors_and_operation_windows ... ok
+test disk::disk_store::tests::concurrent_progress_prevents_false_faulty_on_queue_timeout ... ok
+test disk::disk_store::tests::disk_metric_epoch_recovers_poisoned_map_lock ... ok
+test disk::disk_store::tests::delete_versions_counts_returned_batch_error_classes ... ok
+test disk::disk_store::tests::delete_versions_counts_faulty_drive_availability_rejection ... ok
+test disk::disk_store::tests::disk_info_counts_faulty_noop_metrics_rejection ... ok
+test disk::disk_store::tests::delete_versions_counts_stale_drive_availability_rejection ... ok
+test disk::disk_store::tests::delete_versions_releases_waiting_slot_when_dropped ... ok
+test disk::disk_store::tests::default_timeout_marks_drive_failure ... ok
+test disk::disk_store::tests::concurrent_failure_and_recovery_publish_one_health_snapshot ... ok
+test disk::disk_store::tests::drive_active_check_interval_reads_env_override ... ok
+test disk::disk_store::tests::drive_walkdir_peek_timeout_uses_high_latency_profile_default ... ok
+test disk::disk_store::tests::drive_active_check_timeout_reads_env_override ... ok
+test disk::disk_store::tests::drive_walkdir_stall_timeout_prefers_canonical_over_legacy ... ok
+test disk::disk_store::tests::drive_metadata_timeout_invalid_profile_falls_back_to_default ... ok
+test disk::disk_store::tests::drive_metadata_timeout_prefers_canonical_over_legacy ... ok
+test disk::disk_store::tests::drive_metadata_timeout_uses_default_when_unset ... ok
+test disk::disk_store::tests::drive_metadata_timeout_uses_high_latency_profile_when_unset ... ok
+test disk::disk_store::tests::elapsed_and_offline_duration_saturate_on_clock_rollback ... ok
+test disk::disk_store::tests::drive_metadata_timeout_uses_legacy_fallback_when_canonical_unset ... ok
+test disk::disk_store::tests::drive_walkdir_peek_timeout_is_never_stricter_than_stall_timeout ... ok
+test disk::disk_store::tests::drive_walkdir_peek_timeout_prefers_canonical_over_legacy ... ok
+test disk::disk_store::tests::drive_timeout_health_policy_defaults_to_mark_failure ... ok
+test disk::disk_store::tests::drive_active_check_interval_uses_default_when_unset ... ok
+test disk::disk_store::tests::drive_timeout_health_policy_invalid_value_falls_back_to_default ... ok
+test disk::disk_store::tests::drive_timeout_health_policy_respects_ignore_scanner ... ok
+test disk::disk_store::tests::drive_active_check_timeout_uses_default_when_unset ... ok
+test disk::disk_store::tests::drive_walkdir_stall_timeout_uses_default_when_unset ... ok
+test disk::disk_store::tests::drive_walkdir_timeout_uses_default_when_unset ... ok
+test disk::disk_store::tests::drive_walkdir_peek_timeout_uses_wider_default_when_unset ... ok
+test disk::disk_store::tests::drive_walkdir_timeout_prefers_canonical_over_legacy ... ok
+test disk::disk_store::tests::local_disk_health_wrapper_counts_stale_precheck_rejections ... ok
+test disk::disk_store::tests::ignored_timeout_does_not_mark_drive_failure ... ok
+test disk::disk_store::tests::local_disk_health_wrapper_balances_task_cancellation ... ok
+test disk::disk_store::tests::local_disk_health_wrapper_counts_faulty_precheck_rejections ... ok
+test disk::disk_store::tests::fresh_capacity_keeps_disk_identity_precheck_without_requiring_id_in_snapshot ... ok
+test disk::disk_store::tests::local_disk_resource_projection_cancelled_stream_read_retains_native_device ... ok
+test disk::disk_store::tests::local_disk_resource_projection_auxiliary_metadata_retries_without_parking_or_false_progress ... ok
+test disk::disk_store::tests::local_disk_resource_projection_defers_missing_or_foreign_owners_before_io ... ok
+test disk::disk_store::tests::object_disk_read_timeout_prefers_canonical_over_legacy ... ok
+test disk::disk_store::tests::object_disk_read_timeout_uses_default_when_unset ... ok
+test disk::disk_store::tests::object_disk_read_timeout_uses_high_latency_profile_when_unset ... ok
+test disk::disk_store::tests::object_disk_write_absolute_cap_defaults_disabled ... ok
+test disk::disk_store::tests::object_disk_write_stall_timeout_default_and_override ... ok
+test disk::disk_store::tests::local_disk_resource_projection_escaped_readers_keep_only_their_device ... ok
+test disk::disk_store::tests::operation_success_recovers_suspect_drive_without_faulting ... ok
+test disk::disk_store::tests::local_disk_health_wrapper_preserves_legacy_call_shape ... ok
+test disk::disk_store::tests::pre_epoch_retry_reset_updates_the_complete_health_state ... ok
+test disk::disk_store::tests::owned_mutation_retains_background_class_without_waiter_cancellation ... ok
+test disk::disk_store::tests::local_disk_metrics_count_successful_write_and_delete_mutations ... ok
+test disk::disk_store::tests::owned_mutation_keeps_publication_guard_after_waiter_cancellation ... ok
+test disk::disk_store::tests::reconnect_health_tracker_shares_metric_epoch_without_health_state ... ok
+test disk::disk_store::tests::local_disk_health_wrapper_counts_returned_availability_errors ... ok
+test disk::disk_store::tests::reset_for_store_init_retry_clears_faulty_and_back_online ... ok
+test disk::disk_store::tests::runtime_state_transitions_back_online_after_recovery_threshold ... ok
+test disk::disk_store::tests::runtime_state_transitions_from_online_to_suspect_then_offline ... ok
+test disk::disk_store::tests::invalid_cleanup_config_does_not_leak_snapshot_readers ... ok
+test disk::disk_store::tests::local_online_status_matches_io_health_and_disk_identity ... ok
+test disk::disk_store::tests::slow_disk_diagnostics_are_bypassed_when_warnings_are_disabled ... ok
+test disk::disk_store::tests::slow_disk_operation_fast_path_is_silent_and_does_not_resolve_endpoint ... ok
+test disk::disk_store::tests::local_disk_resource_projection_releases_unrelated_devices_after_native_cancellation ... ok
+test disk::disk_store::tests::slow_disk_writer_preserves_full_vectored_write_and_capability ... ok
+test disk::disk_store::tests::slow_disk_writer_preserves_vectored_bytes_and_warns_once_while_blocked ... ok
+test disk::disk_store::tests::slow_disk_writer_warns_for_write_flush_and_shutdown_and_rearms_after_progress ... ok
+test disk::disk_store::tests::timed_action_slot_snapshot_skips_writer_owned_slot ... ok
+test disk::disk_store::tests::unix_time_clamps_epoch_and_pre_epoch_to_zero ... ok
+test disk::disk_store::tests::projected_stream_memory_survives_scope_exit_and_hot_shrink ... ok
+test disk::disk_store::tests::scanner_walk_releases_disk_admission_while_output_is_backpressured ... ok
+test disk::disk_store::tests::multipart_cleanup_completion_receipts_are_path_volume_operation_and_return_scoped ... ok
+test disk::disk_store::tests::multipart_recovery_zero_wait_budget_keeps_the_existing_no_timeout_policy ... ok
+test disk::disk_store::tests::rpc_cleanup_entries_share_disk_budget ... ok
+test disk::disk_store::tests::multipart_recovery_timeout_keeps_native_claim_and_instance_owner_alive ... ok
+test disk::disk_store::tests::local_walk_metrics_preserve_real_output_errors_cancellation_and_timeout ... ok
+test disk::disk_store::tests::local_walk_writer_forwards_vectored_flush_shutdown_and_pending ... ok
+test disk::disk_store::tests::local_guarded_delete_capability_is_independent_of_faulty_or_stale_mutation_rejection ... ok
+test disk::disk_store::tests::slow_disk_operation_warns_once_while_pending_and_preserves_result ... ok
+test disk::disk_store::tests::scoped_operation_timeout_is_per_disk_and_preserves_caller_policy ... ok
+test disk::disk_store::tests::local_disk_resource_identity_probes_keep_only_their_native_device_after_cancel ... ok
+test disk::disk_store::tests::rename_preflight_evidence_preserves_health_errors_and_owned_reply ... ok
+test disk::disk_store::tests::remote_background_native_identity_cancellation_keeps_receiver_device ... ok
+test disk::disk_store::tests::walk_dir_timeout_does_not_break_followup_stat_volume ... ok
+test disk::disk_store::tests::walk_dir_total_timeout_disable_modes_keep_stream_pending ... ok
+test disk::disk_store::tests::walk_dir_uses_per_request_timeout_before_env_default ... ok
+test disk::disk_store::tests::walk_dir_writer_backpressure_timeout_does_not_mark_drive_failure ... ok
+test disk::disk_store::tests::walk_dir_writer_backpressure_timeout_does_not_mark_drive_failure_by_default ... ok
+
+test result: ok. 89 passed; 0 failed; 0 ignored; 0 measured; 7800 filtered out; finished in 7.35s
+
+=== [4/5] Full metadata_read Suite ===
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `rustfs-ecstore` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.36s
+     Running unittests src/lib.rs (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/build-targets/remotedisk/debug/build/rustfs-ecstore/80a2833774c82d8c/out/rustfs_ecstore-80a2833774c82d8c)
+
+running 17 tests
+test disk::local::delete_recovery::tests::delete_recovery_activation_leaves_metadata_reads_on_foreground_lane ... ok
+test disk::local::delete_recovery::tests::delete_recovery_missing_original_activation_leaves_metadata_reads_on_foreground_lane ... ok
+test disk::local::test::durable_owned_write_leaves_metadata_reads_on_foreground_lane ... ok
+test disk::local::test::format_control_publication_keeps_metadata_reads_on_foreground_lane ... ok
+test disk::local::test::metadata_read_job_retains_resource_unit_until_native_completion ... ok
+test disk::local::test::metadata_read_queue_bounds_concurrency_skips_cancelled_and_recovers_from_panic ... ok
+test disk::local::test::rename_part_leaves_metadata_reads_on_foreground_lane ... ok
+test disk::local::test::test_scan_dir_propagates_metadata_read_errors ... ok
+test disk::os::multipart_source_preservation_tests::multipart_source_staging_metadata_reader_bounds_allocation ... ok
+test disk::os::multipart_source_preservation_tests::multipart_source_staging_metadata_reader_rejects_symlink ... ok
+test set_disk::core::io_primitives::tests::metadata_read_hedges_and_completes_sub_second_when_four_of_twelve_drives_hang ... ok
+test set_disk::core::io_primitives::tests::metadata_read_version_coalescer_bypasses_local_disks ... ok
+test set_disk::core::io_primitives::tests::metadata_read_version_coalescer_requires_get_object_intent ... ok
+test set_disk::ops::heal::heal_result_report_tests::dangling_delete_guard_preserves_metadata_read_uncertainty ... ok
+test set_disk::read::metadata_cache_tests::missing_metadata_read_repair_is_suppressed_only_for_read_only_requests ... ok
+test store::bucket::tests::managed_bucket_metadata_read_rejects_uninitialized_instance_with_ambient_store ... ok
+test store::init::tests::object_lock_metadata_read_error_blocks_every_destructive_delete_shape ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 7872 filtered out; finished in 11.91s
+
+=== [5/5] rename_batch & early_stop Suites ===
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `rustfs-ecstore` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running unittests src/lib.rs (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/build-targets/remotedisk/debug/build/rustfs-ecstore/80a2833774c82d8c/out/rustfs_ecstore-80a2833774c82d8c)
+
+running 8 tests
+test cluster::rpc::client::tests::rename_batch_rejection_follows_the_physical_connection_and_boot_epoch ... ok
+test cluster::rpc::client::tests::rename_batch_rejection_agrees_with_tonics_initial_status ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_stream_drop_quarantines_only_missing_items ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_stream_incomplete_eof_quarantines_only_missing_items ... ok
+test cluster::rpc::client::tests::rename_batch_rejection_table_remains_bounded_during_peer_churn ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_unimplemented_releases_real_tonic_admission ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_real_tonic_stream_decodes_out_of_order_items_and_releases_permits ... ok
+test cluster::rpc::remote_disk::tests::rename_batch_real_partial_eof_quarantines_only_missing_items ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 7881 filtered out; finished in 0.01s
+
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `rustfs-ecstore` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.34s
+     Running unittests src/lib.rs (/Users/kevin/.gemini/antigravity/scratch/rustfs-503-remediation/build-targets/remotedisk/debug/build/rustfs-ecstore/80a2833774c82d8c/out/rustfs_ecstore-80a2833774c82d8c)
+
+running 51 tests
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_allows_verified_inline_data_get_quorum ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_defaults_keep_non_inline_data_get_full_fanout ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_falls_back_to_full_fanout_on_data_read_error ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_full_waits_for_purge_pending_inline_payload ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_full_waits_for_transformed_inline_metadata ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_full_waits_for_unsafe_inline_metadata_shapes ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_full_waits_when_inline_data_is_corrupt ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_full_waits_when_inline_generation_differs ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_full_waits_when_inline_shard_identity_is_copied ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_non_inline_fallback_schedules_beyond_initial_quorum ... ok
+test set_disk::core::io_primitives::tests::bounded_metadata_early_stop_waits_for_pending_inline_data_shard ... ok
+test set_disk::core::io_primitives::tests::data_read_early_stop_reports_inline_miss_reasons ... ok
+test set_disk::core::io_primitives::tests::data_read_early_stop_verifies_legacy_inline_checksum_payload ... ok
+test set_disk::core::io_primitives::tests::metadata_fanout_lifecycle_records_bounded_early_stop_abort ... ok
+test set_disk::core::io_primitives::tests::metadata_fanout_lifecycle_records_internal_meta_early_stop_abort_path ... ok
+test set_disk::core::io_primitives::tests::metadata_fanout_lifecycle_records_real_early_stop_abort ... ok
+test set_disk::core::io_primitives::tests::metadata_quorum_accumulator_early_stops_on_one_delete_marker_majority ... ok
+test set_disk::core::io_primitives::tests::metadata_slowtail_fault_delays_early_stop_metadata_task ... ok
+test set_disk::core::io_primitives::tests::non_inline_early_stop_is_mutually_exclusive_with_codec_rollout ... ok
+test set_disk::ops::object::data_read_metadata_early_stop_request_shape_tests::data_read_metadata_early_stop_only_allows_whole_latest_plain_get_shape ... ok
+test set_disk::ops::object::data_read_metadata_early_stop_request_shape_tests::late_materialized_retry_clears_partial_buffer_after_error ... ok
+test set_disk::ops::object::inline_put_commit_path_tests::multi_block_inline_without_metadata_early_stop_uses_only_data_shards ... ok
+test set_disk::ops::object::put_object_tags_early_stop_regression_tests::put_object_tags_writes_all_online_disks_under_early_stop ... ok
+test set_disk::prepared_get_object_metadata_tests::data_read_early_stop_request_shapes_full_wait_in_production_reader ... ok
+test set_disk::prepared_get_object_metadata_tests::get_object_info_uses_early_stop_for_locked_or_cache_safe_reads_and_full_wait_for_unlocked ... ok
+test set_disk::prepared_get_object_metadata_tests::inline_data_read_early_stop_defaults_return_exact_body ... ok
+test set_disk::prepared_get_object_metadata_tests::non_inline_data_read_early_stop_does_not_add_inline_fanout_on_unequal_layout ... ok
+test set_disk::prepared_get_object_metadata_tests::non_inline_data_read_early_stop_keeps_reserve_on_unequal_layout ... ok
+test set_disk::prepared_get_object_metadata_tests::non_inline_data_read_early_stop_preserves_inline_path ... ok
+test set_disk::prepared_get_object_metadata_tests::non_inline_data_read_early_stop_uses_quorum_plan ... ok
+test set_disk::prepared_get_object_metadata_tests::prepared_metadata_uses_full_fanout_even_when_data_read_early_stop_is_enabled ... ok
+test set_disk::prepared_get_object_metadata_tests::read_condition_miss_preserves_inline_early_stop_and_exact_body ... ok
+test set_disk::read::metadata_cache_tests::get_object_info_fileinfo_and_quorum_early_stops_at_write_quorum_and_preserves_explicit_version_fanout ... ok
+test set_disk::read::metadata_cache_tests::metadata_cache_early_stop_publication_is_fenced_by_invalidation ... ok
+test set_disk::read::metadata_cache_tests::metadata_cache_publishes_quorum_selected_early_stop_result ... ok
+test set_disk::read::tests::metadata_early_stop_allows_safe_data_reads_by_default ... ok
+test set_disk::read::tests::metadata_early_stop_bounded_fanout_defaults_to_enabled ... ok
+test set_disk::read::tests::metadata_early_stop_gate_defaults_to_enabled ... ok
+test set_disk::read::tests::metadata_early_stop_gate_honors_explicit_opt_out ... ok
+test set_disk::read::tests::metadata_early_stop_permitted_respects_caller_opt_out ... ok
+test set_disk::read::tests::metadata_early_stop_rejects_healing_and_free_version_requests ... ok
+test set_disk::read::tests::metadata_quorum_accumulator_hits_delete_marker_quorum_early_stop ... ok
+test set_disk::read::tests::non_inline_data_read_early_stop_gate_defaults_off_and_honors_override ... ok
+test set_disk::read::tests::version_early_stop_does_not_fire_below_quorum ... ok
+test set_disk::read::tests::version_early_stop_does_not_fire_with_mismatched_versions ... ok
+test set_disk::read::tests::version_early_stop_does_not_fire_without_requested_version ... ok
+test set_disk::read::tests::version_early_stop_falls_back_on_conflicting_metadata ... ok
+test set_disk::read::tests::version_early_stop_falls_back_on_split_data_dir ... ok
+test set_disk::read::tests::version_early_stop_gate_defaults_to_disabled ... ok
+test set_disk::read::tests::version_early_stop_hits_quorum_with_matching_versions ... ok
+test set_disk::read::tests::version_early_stop_respects_disabled_accumulator ... ok
+
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 7838 filtered out; finished in 46.28s
+

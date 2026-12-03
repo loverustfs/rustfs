@@ -1,0 +1,36 @@
+[rustfs-stress] Embedded OTLP receiver listening on http://0.0.0.0:4318/v1/metrics
+[rustfs-stress] Target endpoints: http://172.27.64.2:9000, http://172.27.64.3:9000, http://172.27.64.4:9000, http://172.27.64.5:9000
+
+[rustfs-stress] === Running Scenario `small-put-storm` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] small-put-storm c=64 -> reqs=1312 qps=250.0 503=0 (0.00%) p99_ok=479.3ms causes={}
+[rustfs-stress] small-put-storm c=128 -> reqs=1343 qps=229.3 503=0 (0.00%) p99_ok=1214.9ms causes={}
+[rustfs-stress] small-put-storm c=256 -> reqs=1958 qps=282.3 503=0 (0.00%) p99_ok=2735.6ms causes={}
+[rustfs-stress] small-put-storm c=512 -> reqs=2076 qps=249.7 503=0 (0.00%) p99_ok=5298.5ms causes={}
+
+[rustfs-stress] === Running Scenario `hot-key-contention` (steps=[32, 64, 128, 256], step_dur=5s) ===
+[rustfs-stress] hot-key-contention c=32 -> reqs=497 qps=90.8 503=0 (0.00%) p99_ok=1632.7ms causes={}
+[rustfs-stress] hot-key-contention c=64 -> reqs=661 qps=87.3 503=0 (0.00%) p99_ok=4142.2ms causes={}
+[rustfs-stress] hot-key-contention c=128 -> reqs=945 qps=103.3 503=16 (1.69%) p99_ok=4898.6ms causes={"namespace_lock_timeout": 16}
+[rustfs-stress] hot-key-contention c=256 -> reqs=1304 qps=132.2 503=72 (5.52%) p99_ok=5469.8ms causes={"namespace_lock_timeout": 72}
+
+[rustfs-stress] === Running Scenario `multipart-blitz` (steps=[32, 64, 128, 192], step_dur=6s) ===
+[rustfs-stress] multipart-blitz c=32 -> reqs=153 qps=17.7 503=0 (0.00%) p99_ok=2912.0ms causes={}
+[rustfs-stress] multipart-blitz c=64 -> reqs=242 qps=16.5 503=5 (2.07%) p99_ok=7178.4ms causes={"storage_write_quorum": 5}
+[rustfs-stress] multipart-blitz c=128 -> reqs=297 qps=16.2 503=70 (23.57%) p99_ok=12064.6ms causes={"storage_write_quorum": 70}
+[rustfs-stress] multipart-blitz c=192 -> reqs=370 qps=23.9 503=159 (42.97%) p99_ok=10331.6ms causes={"storage_write_quorum": 159}
+
+[rustfs-stress] === Running Scenario `read-list-saturation` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] read-list-saturation c=64 -> reqs=2644 qps=506.7 503=0 (0.00%) p99_ok=565.0ms causes={}
+[rustfs-stress] read-list-saturation c=128 -> reqs=4236 qps=719.7 503=0 (0.00%) p99_ok=961.0ms causes={}
+[rustfs-stress] read-list-saturation c=256 -> reqs=6298 qps=1108.2 503=0 (0.00%) p99_ok=1470.6ms causes={}
+[rustfs-stress] read-list-saturation c=512 -> reqs=7823 qps=1292.4 503=0 (0.00%) p99_ok=3163.4ms causes={}
+
+[rustfs-stress] === Running Scenario `mixed-release-gate` (steps=[64, 128, 256, 512], step_dur=5s) ===
+[rustfs-stress] mixed-release-gate c=64 -> reqs=1154 qps=206.1 503=0 (0.00%) p99_ok=1761.8ms causes={}
+[rustfs-stress] mixed-release-gate c=128 -> reqs=1864 qps=296.8 503=0 (0.00%) p99_ok=2181.9ms causes={}
+[rustfs-stress] mixed-release-gate c=256 -> reqs=2922 qps=402.9 503=0 (0.00%) p99_ok=3660.3ms causes={}
+[rustfs-stress] mixed-release-gate c=512 -> reqs=2496 qps=318.6 503=1 (0.04%) p99_ok=6794.6ms causes={"storage_write_quorum": 1}
+
+[rustfs-stress] Completed `release-gate`: total_reqs=40595 total_503=323 (0.796%) gate=FAIL -> artifacts in /evidence/external-4x4/candidate-783b9bb4a-r1
+  [GATE VIOLATION] multipart-blitz c=64: 5/242 first-attempt failures (limit 0.200%), including 0 failures subject to the ordinary budget (limit 0.200%)
+  [GATE VIOLATION] multipart-blitz c=128: 70/297 first-attempt failures (limit 0.200%), including 0 failures subject to the ordinary budget (limit 0.200%)
